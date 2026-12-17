@@ -194,7 +194,7 @@ fn add_optional_services(server: &mut Server, cfg: &config::AccessPointConfig) {
 
     if let Some(prometheus_cfg) = &cfg.prometheus {
         log::info!("Adding Prometheus Service...");
-        let mut prometheus_service_http = Service::prometheus_http_service();
+        let mut prometheus_service_http = pingora_prometheus::prometheus_http_service();
         prometheus_service_http.add_tcp(&prometheus_cfg.address.to_string());
         server.add_service(prometheus_service_http);
     }
