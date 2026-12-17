@@ -24,7 +24,7 @@ use crate::{
     proxy::{global_rule::global_plugin_fetch, route::global_route_match_fetch, ProxyContext},
     service::{
         body_handler::BodyHandler,
-        endpoint::{MCP_REQUEST_ID, MCP_SESSION_ID, MCP_STREAMABLE_HTTP},
+        endpoint::{MCP_SESSION_ID, MCP_STREAMABLE_HTTP},
         request_handler::RequestHandler,
         response::ResponseBuilder,
         response_processor::ResponseProcessor,
@@ -315,7 +315,7 @@ impl ProxyHttp for MCPProxyService {
             .await?;
 
         // Check if this is a tools/call direct HTTP response that should preserve original headers
-        let is_direct_http_response = ctx.vars.contains_key(MCP_REQUEST_ID)
+        let is_direct_http_response = ctx.request_id.is_some()
             && !ctx.vars.contains_key(MCP_SESSION_ID)
             && !ctx.vars.contains_key(MCP_STREAMABLE_HTTP);
 

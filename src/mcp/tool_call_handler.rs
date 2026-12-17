@@ -96,7 +96,7 @@ impl ToolCallHandler {
                 Self::send_error_response(
                     mcp_proxy,
                     session,
-                    RequestId::from(0),
+                    request_id,
                     ResultBuilder::tool_not_found(&tool_params.name),
                     stream,
                     session_id,
