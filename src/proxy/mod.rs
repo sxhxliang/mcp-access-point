@@ -26,7 +26,7 @@ use pingora_error::{Error, Result};
 use pingora_http::{RequestHeader, ResponseHeader};
 use pingora_proxy::Session;
 
-use crate::{config::Identifiable, plugin::ProxyPlugin};
+use crate::{config::Identifiable, plugin::ProxyPlugin, types::RequestId};
 
 use route::ProxyRoute;
 
@@ -50,6 +50,8 @@ pub struct ProxyContext {
     pub global_plugin: Arc<ProxyPluginExecutor>,
     /// Custom variables available to plugins.
     pub vars: HashMap<String, String>,
+    /// JSON-RPC request ID for the current MCP request, preserving its exact type.
+    pub request_id: Option<RequestId>,
     /// Buffer for the response body from the upstream.
     pub body_buffer: Vec<Bytes>,
 }
@@ -65,6 +67,7 @@ impl Default for ProxyContext {
             plugin: DEFAULT_PLUGIN_EXECUTOR.clone(),
             global_plugin: DEFAULT_PLUGIN_EXECUTOR.clone(),
             vars: HashMap::new(),
+            request_id: None,
             body_buffer: Vec::new(),
         }
     }

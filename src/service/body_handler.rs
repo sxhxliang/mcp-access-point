@@ -5,7 +5,7 @@ use crate::{
     proxy::ProxyContext,
     service::{
         encoding::ContentEncoding,
-        endpoint::{MCP_REQUEST_ID, MCP_SESSION_ID, MCP_STREAMABLE_HTTP},
+        endpoint::{MCP_SESSION_ID, MCP_STREAMABLE_HTTP},
         response_processor::ResponseProcessor,
     },
 };
@@ -53,7 +53,7 @@ impl BodyHandler {
 
         // SSE endpoint processing
         if let (Some(session_id), Some(request_id)) =
-            (ctx.vars.get(MCP_SESSION_ID), ctx.vars.get(MCP_REQUEST_ID))
+            (ctx.vars.get(MCP_SESSION_ID), ctx.request_id.as_ref())
         {
             processor.process_json_rpc_response(
                 ctx,
@@ -103,7 +103,7 @@ impl BodyHandler {
         body_buffer: &mut Option<Bytes>,
         end_of_stream: bool,
     ) {
-        if let Some(request_id) = ctx.vars.get(MCP_REQUEST_ID) {
+        if let Some(request_id) = ctx.request_id.as_ref() {
             processor.process_json_rpc_response(ctx, request_id, body_buffer, end_of_stream, None);
         } else {
             log::warn!("MCP-REQUEST-ID not found");
@@ -117,7 +117,7 @@ impl BodyHandler {
         body_buffer: &mut Option<Bytes>,
         end_of_stream: bool,
     ) {
-        if let Some(request_id) = ctx.vars.get(MCP_REQUEST_ID) {
+        if let Some(request_id) = ctx.request_id.as_ref() {
             processor.process_json_rpc_response(ctx, request_id, body_buffer, end_of_stream, None);
         } else {
             log::error!("MCP-REQUEST-ID not found");

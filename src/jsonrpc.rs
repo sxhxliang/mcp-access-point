@@ -10,7 +10,6 @@ use crate::{
 
 // Re-export RequestId for convenience
 pub use crate::types::RequestId;
-use pingora::{Error, ErrorType, Result};
 pub const LATEST_PROTOCOL_VERSION: &str = "2024-11-05";
 pub const JSONRPC_VERSION: &str = "2.0";
 
@@ -136,7 +135,7 @@ pub struct JSONRPCErrorDetails {
 }
 
 // Helper function to create JSON-RPC response
-pub fn create_json_rpc_response(request_id: &str, body: &Option<Bytes>) -> Result<JSONRPCResponse> {
+pub fn create_json_rpc_response(request_id: RequestId, body: &Option<Bytes>) -> JSONRPCResponse {
     let result = CallToolResult {
         meta: Map::new(),
         content: vec![CallToolResultContentItem::TextContent(TextContent {
@@ -150,11 +149,54 @@ pub fn create_json_rpc_response(request_id: &str, body: &Option<Bytes>) -> Resul
         is_error: Some(false),
     };
 
-    request_id
-        .parse::<i64>()
-        .map_err(|e| {
-            log::error!("Invalid MCP-REQUEST-ID format: {e}");
-            Error::because(ErrorType::InvalidHTTPHeader, "Invalid MCP-REQUEST-ID", e)
-        })
-        .map(|id| JSONRPCResponse::new(RequestId::from(id), serde_json::to_value(result).unwrap()))
+    JSONRPCResponse::new(request_id, serde_json::to_value(result).unwrap())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn create_json_rpc_response_preserves_integer_id() {
+        let body = Some(Bytes::from_static(br#"{"ok":true}"#));
+        let res = create_json_rpc_response(RequestId::Integer(42), &body);
+        let json: Value = serde_json::to_value(&res).unwrap();
+
+        assert_eq!(json["jsonrpc"], "2.0");
+        assert_eq!(json["id"], serde_json::json!(42));
+        assert_eq!(json["result"]["isError"], false);
+        assert_eq!(json["result"]["content"][0]["type"], "text");
+        assert_eq!(json["result"]["content"][0]["text"], r#"{"ok":true}"#);
+    }
+
+    #[test]
+    fn create_json_rpc_response_preserves_string_id() {
+        let body = Some(Bytes::from_static(br#"{"ok":true}"#));
+        let res = create_json_rpc_response(RequestId::String("req-xyz".to_string()), &body);
+        let json: Value = serde_json::to_value(&res).unwrap();
+
+        assert_eq!(json["jsonrpc"], "2.0");
+        assert_eq!(json["id"], serde_json::json!("req-xyz"));
+        assert_eq!(json["result"]["isError"], false);
+        assert_eq!(json["result"]["content"][0]["text"], r#"{"ok":true}"#);
+    }
+
+    #[test]
+    fn create_json_rpc_response_preserves_numeric_string_id_type() {
+        let body = Some(Bytes::from_static(br#"hello"#));
+        let res = create_json_rpc_response(RequestId::String("42".to_string()), &body);
+        let json: Value = serde_json::to_value(&res).unwrap();
+
+        assert_eq!(json["id"], Value::String("42".to_string()));
+        assert_ne!(json["id"], serde_json::json!(42));
+    }
+
+    #[test]
+    fn create_json_rpc_response_uses_fallback_when_body_is_none() {
+        let res = create_json_rpc_response(RequestId::String("empty-id".to_string()), &None);
+        let json: Value = serde_json::to_value(&res).unwrap();
+
+        assert_eq!(json["id"], serde_json::json!("empty-id"));
+        assert_eq!(json["result"]["content"][0]["text"], ERROR_MESSAGE);
+    }
 }

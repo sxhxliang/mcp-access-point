@@ -5,7 +5,6 @@ use pingora_proxy::{ProxyHttp, Session};
 /// Constants for MCP protocol handling
 pub const MCP_STREAMABLE_HTTP: &str = "streamable_http";
 pub const MCP_SESSION_ID: &str = "mcp-session-id";
-pub const MCP_REQUEST_ID: &str = "mcp-request-id";
 
 /// Streamable HTTP types
 const STREAM_TYPE: &str = "stream";
@@ -66,9 +65,7 @@ async fn handle_post_request(
     // Parse and process JSON-RPC request
     match mcp_proxy.parse_json_rpc_request(session).await {
         Ok(request) => {
-            if let Some(id) = &request.id {
-                ctx.vars.insert(MCP_REQUEST_ID.to_string(), id.to_string());
-            }
+            ctx.request_id = request.id.clone();
             mcp::request_processing_streamable_http(ctx, "session_id", mcp_proxy, session, &request)
                 .await
         }
@@ -116,10 +113,7 @@ pub async fn handle_message_endpoint(
     // Store session and request IDs in context
     ctx.vars
         .insert(MCP_SESSION_ID.to_string(), session_id.clone());
-
-    if let Some(id) = &request.id {
-        ctx.vars.insert(MCP_REQUEST_ID.to_string(), id.to_string());
-    }
+    ctx.request_id = request.id.clone();
 
     mcp::request_processing(ctx, &session_id, mcp_proxy, session, &request).await
 }
