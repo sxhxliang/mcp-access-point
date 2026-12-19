@@ -170,7 +170,9 @@ impl ProxyHttp for MCPProxyService {
         }
 
         // Execute route-specific plugins
-        ctx.plugin.clone().request_filter(session, ctx).await?;
+        if ctx.plugin.clone().request_filter(session, ctx).await? {
+            return Ok(true);
+        }
 
         log::info!("request_filter completed, allowing proxy to upstream");
 
@@ -454,5 +456,114 @@ impl ProxyHttp for MCPProxyService {
             }
         }
         e
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use pingora_core::protocols::Stream;
+    use pingora_proxy::{ProxyHttp, Session};
+    use serde_yaml::Value as YamlValue;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::sync::broadcast;
+
+    use crate::{
+        config::Route,
+        plugin::build_plugin,
+        proxy::{route::ProxyRoute, ProxyContext, ProxyPluginExecutor},
+        service::mcp::MCPProxyService,
+    };
+
+    async fn build_h1_session(raw_request: &[u8]) -> (tokio::io::DuplexStream, Session) {
+        let (mut client, server) = tokio::io::duplex(4096);
+        client
+            .write_all(raw_request)
+            .await
+            .expect("write test HTTP request");
+
+        let mut session = Session::new_h1(Box::new(server) as Stream);
+        session
+            .read_request()
+            .await
+            .expect("parse test HTTP request");
+        (client, session)
+    }
+
+    #[tokio::test]
+    async fn request_filter_short_circuits_when_route_plugin_rejects() {
+        let (tx, _) = broadcast::channel(16);
+        let service = MCPProxyService::new(tx);
+
+        let key_auth_cfg: YamlValue =
+            serde_yaml::from_str("key: secret-token").expect("valid key-auth yaml");
+        let plugin = build_plugin("key-auth", key_auth_cfg).expect("build key-auth plugin");
+
+        let mut ctx = ProxyContext {
+            route: Some(Arc::new(ProxyRoute::from(Route::default()))),
+            plugin: Arc::new(ProxyPluginExecutor {
+                plugins: vec![plugin],
+            }),
+            ..ProxyContext::default()
+        };
+
+        let (mut client, mut session) =
+            build_h1_session(b"GET /api/private HTTP/1.1\r\nHost: example.com\r\n\r\n").await;
+
+        let short_circuited = service
+            .request_filter(&mut session, &mut ctx)
+            .await
+            .expect("request_filter should succeed");
+
+        assert!(
+            short_circuited,
+            "request_filter must return Ok(true) when a route/service plugin rejects the request"
+        );
+
+        drop(session);
+        let mut resp = Vec::new();
+        client
+            .read_to_end(&mut resp)
+            .await
+            .expect("read rejection response");
+        let resp_str = String::from_utf8_lossy(&resp);
+        assert!(
+            resp_str.starts_with("HTTP/1.1 401"),
+            "expected 401 Unauthorized response, got: {resp_str}"
+        );
+    }
+
+    #[tokio::test]
+    async fn request_filter_allows_when_route_plugin_accepts() {
+        let (tx, _) = broadcast::channel(16);
+        let service = MCPProxyService::new(tx);
+
+        let key_auth_cfg: YamlValue =
+            serde_yaml::from_str("key: secret-token").expect("valid key-auth yaml");
+        let plugin = build_plugin("key-auth", key_auth_cfg).expect("build key-auth plugin");
+
+        let mut ctx = ProxyContext {
+            route: Some(Arc::new(ProxyRoute::from(Route::default()))),
+            plugin: Arc::new(ProxyPluginExecutor {
+                plugins: vec![plugin],
+            }),
+            ..ProxyContext::default()
+        };
+
+        let (_client, mut session) = build_h1_session(
+            b"GET /api/private HTTP/1.1\r\nHost: example.com\r\napikey: secret-token\r\n\r\n",
+        )
+        .await;
+
+        let short_circuited = service
+            .request_filter(&mut session, &mut ctx)
+            .await
+            .expect("request_filter should succeed");
+
+        assert!(
+            !short_circuited,
+            "request_filter should return Ok(false) to continue proxying when authorized"
+        );
     }
 }
