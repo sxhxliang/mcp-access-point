@@ -73,7 +73,7 @@ upstreams: # Upstream service configuration must be defined
 
   - id: 2 # another upstream service 
     nodes: # if nodes is domains, pass_host must be rewrite, and upstream_host must be set to override host header
-      "127.0.0.1:8091": 1
+      "127.0.0.1:8090": 1
     type: roundrobin
 
   - id: 3 # another upstream service

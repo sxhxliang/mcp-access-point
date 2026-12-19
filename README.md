@@ -356,9 +356,25 @@ curl http://localhost:8081/admin/resources
 
 ### Admin Dashboard UI
 
-- Route: `GET /admin` serves a built-in dashboard (`static/admin_dashboard.html`).
-  1) `mcp_services`, 2) `ssls`, 3) `global_rules`, 4) `routes`, 5) `upstreams`, 6) `services`.
-- Each card shows `count` and a formatted `last_updated` derived from the API response.
+- **Route**: `GET /admin` serves the zero-dependency built-in control plane (`static/admin_dashboard.html`) with Light/Dark theme and EN/中文 switching.
+- **Control Plane Overview**: Gateway runtime status, 8 KPI cards, one-click copy for Global & Multi-tenant Streamable HTTP / SSE endpoints and `mcp.json` client snippets, plus interactive traffic topology (`Listeners → MCP Services & Routes → Upstreams`).
+- **MCP Tools Catalog**: Inspect all tools auto-generated from OpenAPI specs and custom routes (`GET /admin/mcp/tools`), view parameter types and JSON `inputSchema`, and copy ready-to-run `tools/call` `curl` commands.
+- **Resource Management & Live Validation**: Structured tables for `mcp_services`, `routes`, `upstreams`, `services`, `global_rules`, and `ssls`, with a slide-over drawer offering both Form Builder and Raw JSON modes, plugin presets, and pre-save validation (`POST /admin/validate/{type}/{id}`).
+- **Batch Operations & Plugin Catalog**: Visually compose multi-resource changes with Dry Run pre-checks (`POST /admin/batch`) and browse all 14 built-in Pingora plugins with priority order and copyable snippets.
+
+#### Screenshots
+
+| Control Plane Overview | MCP Tools Catalog |
+| --- | --- |
+| ![Control Plane Overview](assets/admin_dashboard.png) | ![MCP Tools Catalog](assets/admin_mcp_tools.png) |
+
+| Resource Editor & Live Validation | Batch Operations (Dry Run) |
+| --- | --- |
+| ![Resource Editor & Live Validation](assets/admin_resource_editor.png) | ![Batch Operations](assets/admin_batch_ops.png) |
+
+**Built-in Pingora Plugins Catalog (Dark Mode)**
+
+![Plugins Catalog Dark Mode](assets/admin_plugins_dark.png)
 
 #### Reload configuration from file
 ```bash

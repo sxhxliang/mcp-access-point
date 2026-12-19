@@ -22,7 +22,8 @@ use super::{
         BatchOperationRequest, ResourceType,
     },
 };
-use crate::config::{Admin, Config, EtcdClientWrapper};
+use crate::config::{Admin, Config, EtcdClientWrapper, MCP_ROUTE_META_INFO_MAP};
+use crate::proxy::mcp::{global_openapi_tools_fetch_by_id, MCP_SERVICE_MAP, MCP_SERVICE_TOOLS_MAP};
 
 type RequestParams = BTreeMap<String, String>;
 type ResponseResult = Result<Response<Vec<u8>>, String>;
@@ -123,10 +124,30 @@ impl<Arg: 'static> AsyncHandlerWithArg<Arg> {
     }
 }
 
+#[derive(Clone, Serialize)]
+struct ListenerRuntimeInfo {
+    address: String,
+    tls: bool,
+    offer_h2: bool,
+    offer_h2c: bool,
+}
+
+#[derive(Clone, Serialize)]
+struct RuntimeMetadata {
+    version: String,
+    admin_address: String,
+    listeners: Vec<ListenerRuntimeInfo>,
+    etcd_enabled: bool,
+    prometheus_address: Option<String>,
+    sentry_enabled: bool,
+    log_path: Option<String>,
+}
+
 /// Enhanced request data with resource manager support
 pub struct RequestDataEnhanced {
     etcd: Option<Arc<Mutex<EtcdClientWrapper>>>,
     resource_manager: Arc<ResourceManager>,
+    runtime_metadata: Arc<RuntimeMetadata>,
     params: RequestParams,
     header: RequestHeader,
     body_data: Vec<u8>,
@@ -347,10 +368,153 @@ async fn serve_dashboard(_req: RequestDataEnhanced) -> Result<Response<Vec<u8>>,
     Ok(ResponseHelper::success(html.as_bytes().to_vec(), Some("text/html; charset=utf-8")))
 }
 
+// Handler for gateway runtime info & endpoint metadata
+async fn get_gateway_info(req: RequestDataEnhanced) -> Result<Response<Vec<u8>>, String> {
+    #[derive(Serialize)]
+    struct GatewayInfoResponse {
+        #[serde(flatten)]
+        runtime: RuntimeMetadata,
+        total_mcp_tools: usize,
+        mcp_services_with_tools: usize,
+        protocols: Vec<&'static str>,
+        plugins: Vec<&'static str>,
+    }
+
+    let total_mcp_tools: usize = MCP_SERVICE_TOOLS_MAP
+        .iter()
+        .map(|entry| {
+            global_openapi_tools_fetch_by_id(entry.key())
+                .map(|t| t.tools.len())
+                .unwrap_or(0)
+        })
+        .sum();
+
+    let resp = GatewayInfoResponse {
+        runtime: (*req.runtime_metadata).clone(),
+        total_mcp_tools,
+        mcp_services_with_tools: MCP_SERVICE_TOOLS_MAP.len(),
+        protocols: vec!["Streamable HTTP (2025-03-26)", "SSE (2024-11-05)"],
+        plugins: vec![
+            "key-auth",
+            "jwt-auth",
+            "ip-restriction",
+            "limit-count",
+            "cors",
+            "proxy-rewrite",
+            "redirect",
+            "request-id",
+            "gzip",
+            "brotli",
+            "grpc-web",
+            "prometheus",
+            "file-logger",
+            "echo",
+        ],
+    };
+    Ok(ResponseHelper::json_response(resp))
+}
+
+// Handler for listing generated MCP tools across all or specific MCP services
+async fn list_mcp_tools(_req: RequestDataEnhanced) -> Result<Response<Vec<u8>>, String> {
+    #[derive(Serialize)]
+    struct ToolEntry {
+        service_id: String,
+        name: String,
+        description: Option<String>,
+        input_schema: serde_json::Value,
+        method: Option<String>,
+        uri: Option<String>,
+        upstream_id: Option<String>,
+    }
+
+    #[derive(Serialize)]
+    struct ServiceToolsGroup {
+        service_id: String,
+        upstream_id: Option<String>,
+        path: Option<String>,
+        tool_count: usize,
+        tools: Vec<ToolEntry>,
+    }
+
+    #[derive(Serialize)]
+    struct McpToolsResponse {
+        total_tools: usize,
+        services: Vec<ServiceToolsGroup>,
+    }
+
+    let mut services = Vec::new();
+    let mut total_tools = 0usize;
+
+    let mut service_ids: Vec<String> = MCP_SERVICE_MAP
+        .iter()
+        .map(|entry| entry.key().clone())
+        .collect();
+    service_ids.sort();
+
+    for service_id in service_ids {
+        let (upstream_id, path) = MCP_SERVICE_MAP
+            .get(&service_id)
+            .map(|s| (s.inner.upstream_id.clone(), s.inner.path.clone()))
+            .unwrap_or((None, None));
+
+        let mut tools = Vec::new();
+        if let Some(list) = global_openapi_tools_fetch_by_id(&service_id) {
+            for tool in list.tools {
+                let meta = MCP_ROUTE_META_INFO_MAP
+                    .get(&tool.name)
+                    .map(|m| m.value().clone());
+                let (method, uri, route_upstream_id) = match meta {
+                    Some(m) => (
+                        Some(m.method.clone()),
+                        Some(m.uri.clone()),
+                        m.upstream_id.clone().or_else(|| upstream_id.clone()),
+                    ),
+                    None => (None, None, upstream_id.clone()),
+                };
+                let input_schema = serde_json::to_value(&tool.input_schema)
+                    .unwrap_or_else(|_| serde_json::json!({}));
+                tools.push(ToolEntry {
+                    service_id: service_id.clone(),
+                    name: tool.name,
+                    description: tool.description,
+                    input_schema,
+                    method,
+                    uri,
+                    upstream_id: route_upstream_id,
+                });
+            }
+        }
+        total_tools += tools.len();
+        services.push(ServiceToolsGroup {
+            service_id,
+            upstream_id,
+            path,
+            tool_count: tools.len(),
+            tools,
+        });
+    }
+
+    Ok(ResponseHelper::json_response(McpToolsResponse {
+        total_tools,
+        services,
+    }))
+}
+
 // Helper to validate content type
 fn validate_content_type(req: &RequestDataEnhanced) -> Result<(), String> {
     match req.get_header(header::CONTENT_TYPE) {
-        Some(content_type) if content_type.to_str().unwrap_or("") == "application/json" => Ok(()),
+        Some(content_type)
+            if content_type
+                .to_str()
+                .unwrap_or("")
+                .split(';')
+                .next()
+                .map(str::trim)
+                .map(|ct| ct.eq_ignore_ascii_case("application/json"))
+                .unwrap_or(false) =>
+        {
+            Ok(())
+        }
         _ => Err("Content-Type must be application/json".into()),
     }
 }
@@ -360,6 +524,7 @@ pub struct AdminHttpApp {
     config: Admin,
     etcd: Option<EtcdClientWrapper>,
     resource_manager: Arc<ResourceManager>,
+    runtime_metadata: Arc<RuntimeMetadata>,
     router: Router<HashMap<Method, AsyncHandlerWithArg<RequestDataEnhanced>>>,
 }
 
@@ -372,10 +537,36 @@ impl AdminHttpApp {
             Arc::new(ResourceManager::new(config.pingora.work_stealing))
         };
 
+        let admin_cfg = config.access_point.admin.clone().unwrap_or_default();
+        let runtime_metadata = Arc::new(RuntimeMetadata {
+            version: env!("CARGO_PKG_VERSION").to_string(),
+            admin_address: admin_cfg.address.to_string(),
+            listeners: config
+                .access_point
+                .listeners
+                .iter()
+                .map(|l| ListenerRuntimeInfo {
+                    address: l.address.to_string(),
+                    tls: l.tls.is_some(),
+                    offer_h2: l.offer_h2,
+                    offer_h2c: l.offer_h2c,
+                })
+                .collect(),
+            etcd_enabled: config.access_point.etcd.is_some(),
+            prometheus_address: config
+                .access_point
+                .prometheus
+                .as_ref()
+                .map(|p| p.address.to_string()),
+            sentry_enabled: config.access_point.sentry.is_some(),
+            log_path: config.access_point.log.as_ref().map(|l| l.path.clone()),
+        });
+
         let mut this = Self {
-            config: config.access_point.admin.clone().unwrap_or_default(),
+            config: admin_cfg,
             etcd: config.access_point.etcd.as_ref().map(|e| EtcdClientWrapper::new(e.clone())),
             resource_manager,
+            runtime_metadata,
             router: Router::new(),
         };
 
@@ -396,6 +587,19 @@ impl AdminHttpApp {
             Method::GET,
             "/admin/".to_string(),
             serve_dashboard,
+        ));
+
+        // Gateway runtime info & generated MCP tools catalog
+        self.route(AsyncHandlerWithArg::new(
+            Method::GET,
+            "/admin/info".to_string(),
+            get_gateway_info,
+        ));
+
+        self.route(AsyncHandlerWithArg::new(
+            Method::GET,
+            "/admin/mcp/tools".to_string(),
+            list_mcp_tools,
         ));
 
         // Resource summary
@@ -504,6 +708,8 @@ impl AdminHttpApp {
         // Log all available routes
         log::info!("Admin API available at {addr}");
         log::info!("Available endpoints:");
+        log::info!("  GET    /admin/info - Get gateway runtime info");
+        log::info!("  GET    /admin/mcp/tools - List generated MCP tools");
         log::info!("  GET    /admin/resources - Get resource summary");
         log::info!("  GET    /admin/resources/{{type}} - List resources by type");
         log::info!("  GET    /admin/resources/{{type}}/{{id}} - Get specific resource");
@@ -558,6 +764,7 @@ impl ServeHttp for AdminHttpApp {
                     let request_data = RequestDataEnhanced {
                         etcd: self.etcd.as_ref().map(|e| Arc::new(Mutex::new(e.clone()))),
                         resource_manager: self.resource_manager.clone(),
+                        runtime_metadata: self.runtime_metadata.clone(),
                         params,
                         header: http_session.req_header().clone(),
                         body_data,

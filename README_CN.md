@@ -4,7 +4,7 @@
 <p align="center">
   <a href="./README.md"><img alt="README in English" src="https://img.shields.io/badge/English-4578DA"></a>
   <a href="./README_CN.md"><img alt="简体中文版" src="https://img.shields.io/badge/简体中文-F40002"></a>
-  <a href="https://deepwiki.com/sxhxliang/mcp-access-point"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
+  <a href="https://deepwiki.com/sxhxliang/mcp-access-point"><img src="https://img.shields.io/badge/deepwiki-4578DA" alt="Ask DeepWiki"></a>
   <a href="https://zread.ai/sxhxliang/mcp-access-point"><img alt="中文文档" src="https://img.shields.io/badge/中文文档-4578DA"></a>
 </p>
 
@@ -353,12 +353,25 @@ curl http://localhost:8081/admin/resources
 ```
 ### 管理面板（Admin Dashboard）
 
-![管理面板](assets/admin_dashboard.png)
+- **访问地址**：`GET /admin`（内置零依赖单页控制台 `static/admin_dashboard.html`，离线/内网环境开箱即用，支持中英文切换与明暗主题）。
+- **网关总览**：展示运行时监听器、8 项核心指标卡片、全局与多租户 Streamable HTTP / SSE 接入端点（支持一键复制地址及 `mcp.json` 客户端配置片段）以及交互式流量拓扑视图（`Listeners → MCP Services & Routes → Upstreams`）。
+- **MCP 工具目录**：聚合展示所有由 OpenAPI 或自定义路由生成的 MCP 工具（`GET /admin/mcp/tools`），支持按服务筛选、查看映射的 HTTP 方法与路径、展开完整 JSON `inputSchema`，以及一键复制 `tools/call` 的 `curl` 调试命令。
+- **资源管理与实时校验**：为 `mcp_services`、`routes`、`upstreams`、`services`、`global_rules`、`ssls` 6 类资源提供结构化表格与右侧滑出编辑器（支持可视化表单 + Raw JSON 双模式、插件预设挂载及保存前调用 `POST /admin/validate/{type}/{id}` 实时校验）。
+- **批量变更与插件能力**：支持可视化编排原子批量变更与 Dry Run 预检（`POST /admin/batch`），并内置 14 个 Pingora 代理插件的优先级与配置片段目录。
 
-- 访问地址：`GET /admin`（内置页面 `static/admin_dashboard.html`）。
-- 概览卡片固定顺序渲染以下 6 类资源，避免刷新时位置变化：
-  1）`mcp_services`，2）`ssls`，3）`global_rules`，4）`routes`，5）`upstreams`，6）`services`。
-- 每张卡片展示 `count`，并将 `last_updated` 进行本地时间格式化显示。
+#### 界面截图
+
+| 网关总览（Control Plane Overview） | MCP 工具目录（MCP Tools Catalog） |
+| --- | --- |
+| ![网关总览](assets/admin_dashboard.png) | ![MCP 工具目录](assets/admin_mcp_tools.png) |
+
+| 资源编辑器与实时校验（Resource Editor） | 批量变更与预检（Batch Operations） |
+| --- | --- |
+| ![资源编辑器与实时校验](assets/admin_resource_editor.png) | ![批量变更与预检](assets/admin_batch_ops.png) |
+
+**内置 Pingora 插件目录（深色模式）**
+
+![插件目录深色模式](assets/admin_plugins_dark.png)
 
 #### 从文件重载配置
 ```bash

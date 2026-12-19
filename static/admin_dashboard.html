@@ -1,499 +1,2012 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MCP Access Point - Admin Dashboard</title>
-    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        .resource-card {
-            transition: all 0.3s ease;
-        }
-        .resource-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
-        }
-        .modal-backdrop {
-            backdrop-filter: blur(4px);
-        }
-        pre {
-            white-space: pre-wrap;
-            word-wrap: break-word;
-        }
-    </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MCP Access Point — Control Plane</title>
+<style>
+  :root {
+    --bg: #f6f8fb;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --surface-hover: #f8fafc;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --text: #0f172a;
+    --text-2: #475569;
+    --text-3: #64748b;
+    --accent: #4f46e5;
+    --accent-hover: #4338ca;
+    --accent-soft: #eef2ff;
+    --accent-text: #3730a3;
+    --success: #059669;
+    --success-soft: #ecfdf5;
+    --warn: #d97706;
+    --warn-soft: #fffbeb;
+    --danger: #dc2626;
+    --danger-soft: #fef2f2;
+    --info: #0284c7;
+    --info-soft: #f0f9ff;
+    --code-bg: #0f172a;
+    --code-text: #e2e8f0;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08);
+    --shadow-lg: 0 20px 50px rgba(15, 23, 42, 0.18);
+    --radius: 10px;
+    --radius-sm: 6px;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Noto Sans SC", sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  }
+
+  [data-theme="dark"] {
+    --bg: #0b1120;
+    --surface: #111827;
+    --surface-2: #1e293b;
+    --surface-hover: #172033;
+    --border: #1f2937;
+    --border-strong: #334155;
+    --text: #f1f5f9;
+    --text-2: #cbd5e1;
+    --text-3: #94a3b8;
+    --accent: #6366f1;
+    --accent-hover: #818cf8;
+    --accent-soft: rgba(99, 102, 241, 0.16);
+    --accent-text: #a5b4fc;
+    --success: #10b981;
+    --success-soft: rgba(16, 185, 129, 0.15);
+    --warn: #f59e0b;
+    --warn-soft: rgba(245, 158, 11, 0.15);
+    --danger: #f87171;
+    --danger-soft: rgba(239, 68, 68, 0.16);
+    --info: #38bdf8;
+    --info-soft: rgba(56, 189, 248, 0.15);
+    --code-bg: #020617;
+    --code-text: #e2e8f0;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.4);
+    --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.6);
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 14px; line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  button, input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; }
+  code, pre, .mono { font-family: var(--font-mono); }
+
+  /* Layout */
+  .app-shell { display: flex; min-height: 100vh; }
+
+  .sidebar {
+    width: 248px; flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    position: sticky; top: 0; height: 100vh;
+    z-index: 30;
+    transition: transform 0.2s ease;
+  }
+
+  .brand {
+    display: flex; align-items: center; gap: 10px;
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand-mark {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: linear-gradient(135deg, #4f46e5, #06b6d4);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.32);
+  }
+  .brand-title { font-weight: 700; font-size: 14px; letter-spacing: -0.01em; line-height: 1.2; }
+  .brand-sub { font-size: 11px; color: var(--text-3); margin-top: 2px; }
+
+  .sidebar-nav { flex: 1; overflow-y: auto; padding: 12px 10px; }
+  .nav-group-label {
+    font-size: 11px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--text-3);
+    padding: 10px 10px 6px;
+  }
+  .nav-item {
+    width: 100%; display: flex; align-items: center; gap: 10px;
+    padding: 8px 10px; margin-bottom: 2px;
+    border: none; background: transparent; border-radius: 7px;
+    color: var(--text-2); font-size: 13px; font-weight: 500;
+    cursor: pointer; text-align: left;
+    transition: background 0.15s, color 0.15s;
+  }
+  .nav-item:hover { background: var(--surface-2); color: var(--text); }
+  .nav-item.active {
+    background: var(--accent-soft); color: var(--accent-text); font-weight: 600;
+  }
+  .nav-item svg { width: 16px; height: 16px; flex-shrink: 0; opacity: 0.85; }
+  .nav-badge {
+    margin-left: auto; font-size: 11px; font-weight: 600;
+    padding: 1px 7px; border-radius: 999px;
+    background: var(--surface-2); color: var(--text-3);
+    font-family: var(--font-mono);
+  }
+  .nav-item.active .nav-badge { background: rgba(79, 70, 229, 0.18); color: var(--accent-text); }
+
+  .sidebar-footer {
+    padding: 12px 14px; border-top: 1px solid var(--border);
+    font-size: 12px; color: var(--text-3);
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .status-row { display: flex; align-items: center; justify-content: space-between; }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%; display: inline-block;
+    margin-right: 6px; background: var(--success);
+    box-shadow: 0 0 0 3px var(--success-soft);
+  }
+  .dot.offline { background: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
+
+  .main-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    height: 58px; padding: 0 24px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .mobile-menu-btn {
+    display: none; border: 1px solid var(--border); background: var(--surface);
+    border-radius: 7px; width: 34px; height: 34px; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .page-crumb { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+
+  .content { padding: 24px; max-width: 1440px; width: 100%; margin: 0 auto; }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 7px 13px; border-radius: 7px;
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--text); font-size: 13px; font-weight: 500;
+    cursor: pointer; transition: all 0.15s; white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { background: var(--surface-2); border-color: var(--border-strong); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary {
+    background: var(--accent); border-color: var(--accent); color: #fff;
+  }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn-danger {
+    color: var(--danger); border-color: rgba(220, 38, 38, 0.28); background: var(--danger-soft);
+  }
+  .btn-danger:hover:not(:disabled) { background: var(--danger); color: #fff; border-color: var(--danger); }
+  .btn-success {
+    color: var(--success); border-color: rgba(5, 150, 105, 0.28); background: var(--success-soft);
+  }
+  .btn-success:hover:not(:disabled) { background: var(--success); color: #fff; }
+  .btn-ghost { border-color: transparent; background: transparent; color: var(--text-2); }
+  .btn-ghost:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+  .btn-sm { padding: 4px 9px; font-size: 12px; border-radius: 6px; }
+  .btn-icon { width: 34px; height: 34px; padding: 0; }
+  .btn svg { width: 15px; height: 15px; }
+
+  /* Cards & Panels */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+  }
+  .card-header {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .card-title { font-size: 14px; font-weight: 600; margin: 0; }
+  .card-sub { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+  .card-body { padding: 18px; }
+
+  /* Hero Banner */
+  .hero-strip {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 18px 20px; margin-bottom: 20px;
+    background: linear-gradient(135deg, rgba(79, 70, 229, 0.08), rgba(6, 182, 212, 0.06));
+    border: 1px solid var(--border); border-radius: var(--radius);
+  }
+  .hero-title { font-size: 18px; font-weight: 700; margin: 0; letter-spacing: -0.02em; }
+  .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+  /* Pills & Badges */
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 600;
+    background: var(--surface-2); color: var(--text-2);
+    border: 1px solid var(--border);
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .pill-accent { background: var(--accent-soft); color: var(--accent-text); border-color: transparent; }
+  .pill-success { background: var(--success-soft); color: var(--success); border-color: transparent; }
+  .pill-warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+  .pill-danger { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+  .pill-info { background: var(--info-soft); color: var(--info); border-color: transparent; }
+
+  .method-badge {
+    display: inline-block; font-family: var(--font-mono);
+    font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px;
+    text-transform: uppercase; letter-spacing: 0.03em;
+  }
+  .m-GET { background: #dcfce7; color: #166534; }
+  .m-POST { background: #dbeafe; color: #1e40af; }
+  .m-PUT { background: #fef3c7; color: #92400e; }
+  .m-DELETE { background: #fee2e2; color: #991b1b; }
+  .m-PATCH { background: #f3e8ff; color: #6b21a8; }
+  [data-theme="dark"] .m-GET { background: rgba(16,185,129,0.2); color: #6ee7b7; }
+  [data-theme="dark"] .m-POST { background: rgba(59,130,246,0.2); color: #93c5fd; }
+  [data-theme="dark"] .m-PUT { background: rgba(245,158,11,0.2); color: #fcd34d; }
+  [data-theme="dark"] .m-DELETE { background: rgba(239,68,68,0.2); color: #fca5a5; }
+  [data-theme="dark"] .m-PATCH { background: rgba(168,85,247,0.2); color: #d8b4fe; }
+
+  /* KPI Grid */
+  .kpi-grid {
+    display: grid; gap: 14px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin-bottom: 20px;
+  }
+  @media (max-width: 1100px) {
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 520px) {
+    .kpi-grid { grid-template-columns: 1fr; }
+  }
+  .kpi-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px;
+    cursor: pointer; transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .kpi-card:hover {
+    border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow-md);
+  }
+  .kpi-top { display: flex; align-items: center; justify-content: space-between; }
+  .kpi-icon {
+    width: 34px; height: 34px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--accent-soft); color: var(--accent);
+  }
+  .kpi-icon svg { width: 18px; height: 18px; }
+  .kpi-value { font-size: 26px; font-weight: 700; line-height: 1; font-family: var(--font-mono); }
+  .kpi-label { font-size: 13px; font-weight: 600; color: var(--text); }
+  .kpi-desc { font-size: 11px; color: var(--text-3); }
+
+  /* Two-column dashboard grid */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1.15fr; gap: 18px; margin-bottom: 20px; align-items: start; }
+
+  /* Topology */
+  .topo-grid {
+    display: grid; grid-template-columns: minmax(0, 0.92fr) 20px minmax(0, 1.08fr) 20px minmax(0, 1fr);
+    align-items: stretch; gap: 4px;
+  }
+  .topo-col {
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0;
+  }
+  .topo-col-title {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.05em; color: var(--text-3); margin-bottom: 2px;
+  }
+  .topo-node {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 6px; padding: 8px 10px; font-size: 12px;
+    cursor: pointer; transition: border-color 0.15s; min-width: 0;
+  }
+  .topo-node:hover { border-color: var(--accent); }
+  .topo-node-title { font-weight: 600; font-family: var(--font-mono); display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+  .topo-node-title > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topo-node-sub { font-size: 11px; color: var(--text-3); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topo-arrow { display: flex; align-items: center; justify-content: center; color: var(--text-3); }
+
+  /* Endpoint rows */
+  .ep-list { display: flex; flex-direction: column; gap: 10px; }
+  .ep-item {
+    display: flex; flex-direction: column; gap: 7px;
+    padding: 10px 12px; border-radius: 8px;
+    background: var(--surface-2); border: 1px solid var(--border);
+  }
+  .ep-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .ep-url {
+    font-family: var(--font-mono); font-size: 12px; color: var(--text-2);
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 5px; padding: 5px 9px;
+    white-space: nowrap; overflow-x: auto;
+  }
+  .ep-meta { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+
+  /* Toolbar & Inputs */
+  .toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; margin-bottom: 16px;
+  }
+  .search-box {
+    position: relative; flex: 1; min-width: 220px; max-width: 380px;
+  }
+  .search-box svg {
+    position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+    width: 15px; height: 15px; color: var(--text-3); pointer-events: none;
+  }
+  .input, .select, .textarea {
+    width: 100%; padding: 7px 11px;
+    border: 1px solid var(--border); border-radius: 7px;
+    background: var(--surface); color: var(--text);
+    outline: none; transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .search-box .input { padding-left: 33px; }
+  .input:focus, .select:focus, .textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  .textarea { font-family: var(--font-mono); font-size: 12.5px; line-height: 1.55; resize: vertical; }
+
+  /* Table */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.05em; color: var(--text-3);
+    padding: 10px 14px; border-bottom: 1px solid var(--border);
+    background: var(--surface-2); white-space: nowrap;
+  }
+  td {
+    padding: 12px 14px; border-bottom: 1px solid var(--border);
+    font-size: 13px; vertical-align: middle;
+  }
+  tbody tr { transition: background 0.1s; }
+  tbody tr:hover { background: var(--surface-hover); }
+  tbody tr:last-child td { border-bottom: none; }
+  .cell-actions { display: flex; align-items: center; gap: 6px; justify-content: flex-end; white-space: nowrap; }
+  .tag-wrap { display: flex; flex-wrap: wrap; gap: 5px; }
+
+  /* Tools Grid */
+  .tool-card {
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--surface); padding: 14px 16px;
+    transition: border-color 0.15s;
+  }
+  .tool-card:hover { border-color: var(--accent); }
+  .tool-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .tool-name { font-family: var(--font-mono); font-weight: 700; font-size: 13.5px; color: var(--text); }
+  .tool-desc { font-size: 12.5px; color: var(--text-2); margin: 6px 0 10px; }
+  .schema-box {
+    margin-top: 10px; padding: 10px 12px; border-radius: 6px;
+    background: var(--code-bg); color: var(--code-text);
+    font-family: var(--font-mono); font-size: 12px; overflow-x: auto; max-height: 260px;
+  }
+
+  /* Plugins Grid */
+  .plugin-grid {
+    display: grid; gap: 14px;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  }
+  .plugin-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+
+  /* Drawer & Modal */
+  .backdrop {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(3px);
+    display: flex; justify-content: flex-end;
+  }
+  .backdrop.center { align-items: center; justify-content: center; padding: 20px; }
+  .drawer {
+    width: 660px; max-width: 100vw; height: 100vh;
+    background: var(--surface); border-left: 1px solid var(--border);
+    box-shadow: var(--shadow-lg);
+    display: flex; flex-direction: column;
+    animation: slideIn 0.18s ease-out;
+  }
+  @keyframes slideIn { from { transform: translateX(30px); opacity: 0.4; } to { transform: none; opacity: 1; } }
+  .modal-box {
+    width: 500px; max-width: 100%;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow-lg);
+    overflow: hidden;
+  }
+  .drawer-head {
+    padding: 16px 20px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .drawer-body { flex: 1; overflow-y: auto; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+  .drawer-foot {
+    padding: 14px 20px; border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    background: var(--surface-2);
+  }
+
+  .tabs { display: inline-flex; background: var(--surface-2); padding: 3px; border-radius: 7px; border: 1px solid var(--border); }
+  .tab-btn {
+    border: none; background: transparent; padding: 5px 12px; border-radius: 5px;
+    font-size: 12px; font-weight: 600; color: var(--text-2); cursor: pointer;
+  }
+  .tab-btn.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .label { font-size: 12px; font-weight: 600; color: var(--text-2); }
+  .hint { font-size: 11px; color: var(--text-3); }
+
+  .alert {
+    padding: 10px 13px; border-radius: 7px; font-size: 12.5px;
+    border: 1px solid transparent; display: flex; flex-direction: column; gap: 4px;
+  }
+  .alert-success { background: var(--success-soft); color: var(--success); border-color: rgba(5,150,105,0.25); }
+  .alert-danger { background: var(--danger-soft); color: var(--danger); border-color: rgba(220,38,38,0.25); }
+  .alert-warn { background: var(--warn-soft); color: var(--warn); border-color: rgba(217,119,6,0.25); }
+
+  .empty-state {
+    text-align: center; padding: 48px 20px; color: var(--text-3);
+  }
+  .empty-state h4 { margin: 10px 0 4px; color: var(--text); font-size: 15px; }
+
+  /* Toast */
+  .toast-wrap {
+    position: fixed; bottom: 20px; right: 20px; z-index: 90;
+    display: flex; flex-direction: column; gap: 8px; max-width: 380px;
+  }
+  .toast {
+    padding: 11px 15px; border-radius: 8px; font-size: 13px; font-weight: 500;
+    background: var(--text); color: var(--surface); box-shadow: var(--shadow-md);
+    display: flex; align-items: center; gap: 8px;
+    animation: fadeUp 0.18s ease-out;
+  }
+  .toast.success { background: #059669; color: #fff; }
+  .toast.error { background: #dc2626; color: #fff; }
+  @keyframes fadeUp { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  /* Responsive */
+  @media (max-width: 1024px) {
+    .grid-2 { grid-template-columns: 1fr; }
+    .topo-grid { grid-template-columns: 1fr; }
+    .topo-arrow { transform: rotate(90deg); height: 22px; }
+  }
+  @media (max-width: 768px) {
+    .sidebar {
+      position: fixed; left: 0; top: 0; bottom: 0;
+      transform: translateX(-100%);
+    }
+    .sidebar.open { transform: translateX(0); box-shadow: var(--shadow-lg); }
+    .mobile-menu-btn { display: inline-flex; }
+    .content { padding: 16px; }
+    .topbar { padding: 0 14px; }
+    .field-row { grid-template-columns: 1fr; }
+  }
+  .hidden { display: none !important; }
+</style>
 </head>
-<body class="bg-gray-50">
-    <div id="root"></div>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">MCP Access Point</div>
+        <div class="brand-sub" id="sidebarVersion">Gateway Control Plane</div>
+      </div>
+    </div>
+    <nav class="sidebar-nav" id="sidebarNav"></nav>
+    <div class="sidebar-footer">
+      <div class="status-row">
+        <span><span class="dot" id="connDot"></span><span id="connText">Online</span></span>
+        <span class="mono" id="lastSyncTime">--:--:--</span>
+      </div>
+      <div class="status-row">
+        <span id="adminAddrLabel" class="mono" style="font-size:11px;">/admin</span>
+        <span id="etcdPill" class="pill" style="padding:1px 6px;">Static</span>
+      </div>
+    </div>
+  </aside>
 
-    <script type="text/babel">
-        const { useState, useEffect } = React;
+  <div class="main-wrap">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Menu">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div class="page-crumb" id="pageTitle">Overview</div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-sm" id="langBtn" title="Switch language">EN / 中文</button>
+        <button class="btn btn-icon" id="themeBtn" title="Toggle theme"></button>
+        <button class="btn btn-sm" id="refreshBtn"></button>
+        <button class="btn btn-sm btn-primary" id="reloadConfigBtn"></button>
+      </div>
+    </header>
+    <main class="content" id="mainContent"></main>
+  </div>
+</div>
 
-        const API_BASE = window.location.origin;
+<div id="drawerHost"></div>
+<div id="modalHost"></div>
+<div class="toast-wrap" id="toastWrap"></div>
 
-        const Dashboard = () => {
-            const [summary, setSummary] = useState(null);
-            const [selectedType, setSelectedType] = useState(null);
-            const [resources, setResources] = useState([]);
-            const [selectedResource, setSelectedResource] = useState(null);
-            const [showModal, setShowModal] = useState(false);
-            const [modalMode, setModalMode] = useState('view');
-            const [editData, setEditData] = useState('');
-            const [loading, setLoading] = useState(false);
-            const [notification, setNotification] = useState(null);
+<script>
+(function () {
+  'use strict';
 
-            useEffect(() => {
-                fetchSummary();
-            }, []);
+  const I18N = {
+    zh: {
+      overview: '网关总览',
+      tools: 'MCP 工具目录',
+      batch: '批量变更',
+      plugins: '插件能力',
+      groupControl: '控制台',
+      groupResources: '运行时资源',
+      groupTools: '运维与能力',
+      mcp_services: 'MCP 服务',
+      routes: '路由规则',
+      upstreams: '上游节点',
+      services: '代理服务',
+      global_rules: '全局规则',
+      ssls: 'SSL 证书',
+      refresh: '刷新',
+      reloadConfig: '热重载配置',
+      online: '已连接',
+      offline: '连接异常',
+      heroDesc: '基于 Pingora 的高性能 HTTP-to-MCP 协议转换网关控制平面',
+      endpointsTitle: 'MCP 接入端点与客户端配置',
+      endpointsSub: '支持 Streamable HTTP (2025-03-26) 与 SSE (2024-11-05) 双协议及多租户隔离',
+      topologyTitle: '流量拓扑与依赖视图',
+      topologySub: '协议入口 → 路由 / MCP 服务 → 上游负载均衡池',
+      copyUrl: '复制地址',
+      copyMcpJson: '复制 mcp.json',
+      copied: '已复制到剪贴板',
+      createNew: '新建资源',
+      reloadType: '重载该类型',
+      searchPlaceholder: '搜索 ID、路径、节点、插件...',
+      actions: '操作',
+      view: '详情',
+      edit: '编辑',
+      delete: '删除',
+      cancel: '取消',
+      save: '保存更改',
+      create: '确认创建',
+      validate: '校验配置',
+      formatJson: '格式化 JSON',
+      loadTemplate: '填充模板',
+      guidedForm: '可视化表单',
+      rawJson: 'JSON 源码',
+      resourceId: '资源 ID',
+      validationPassed: '配置校验通过，无依赖或格式错误',
+      validationFailed: '配置校验未通过',
+      confirmDeleteTitle: '确认删除资源',
+      confirmDeleteMsg: '此操作将从运行时内存立即移除该资源，如有依赖关系将被后端拦截。',
+      reloadConfigTitle: '从 YAML 文件热重载配置',
+      reloadConfigHint: '留空默认重载当前工作目录下的 config.yaml，所有运行时资源将原子刷新。',
+      configPath: '配置文件路径',
+      executeReload: '执行重载',
+      dryRun: '预检 (Dry Run)',
+      executeBatch: '执行批量变更',
+      addOp: '添加操作',
+      noData: '暂无资源',
+      noDataHint: '点击右上角“新建资源”或通过配置文件加载。',
+      toolsCount: '已生成 MCP 工具',
+      copyToolCall: '复制 tools/call',
+      toggleSchema: '查看 Schema',
+      allServices: '全部 MCP 服务',
+      pluginCatalogSub: '内置 14 个 Pingora 代理插件，按优先级降序执行（高优先级先执行）',
+      copySnippet: '复制配置片段',
+    },
+    en: {
+      overview: 'Overview',
+      tools: 'MCP Tools',
+      batch: 'Batch Ops',
+      plugins: 'Plugins',
+      groupControl: 'Control Plane',
+      groupResources: 'Runtime Resources',
+      groupTools: 'Operations',
+      mcp_services: 'MCP Services',
+      routes: 'Routes',
+      upstreams: 'Upstreams',
+      services: 'Services',
+      global_rules: 'Global Rules',
+      ssls: 'SSL Certs',
+      refresh: 'Refresh',
+      reloadConfig: 'Reload Config',
+      online: 'Online',
+      offline: 'Offline',
+      heroDesc: 'Pingora-powered HTTP-to-MCP protocol conversion gateway control plane',
+      endpointsTitle: 'MCP Endpoints & Client Snippets',
+      endpointsSub: 'Dual protocol Streamable HTTP (2025-03-26) & SSE (2024-11-05) with multi-tenancy',
+      topologyTitle: 'Traffic Topology & Dependencies',
+      topologySub: 'Protocol Entry → MCP Services / Routes → Upstream Pools',
+      copyUrl: 'Copy URL',
+      copyMcpJson: 'Copy mcp.json',
+      copied: 'Copied to clipboard',
+      createNew: 'Create',
+      reloadType: 'Reload Type',
+      searchPlaceholder: 'Filter by ID, URI, node, plugin...',
+      actions: 'Actions',
+      view: 'Inspect',
+      edit: 'Edit',
+      delete: 'Delete',
+      cancel: 'Cancel',
+      save: 'Save Changes',
+      create: 'Create Resource',
+      validate: 'Validate',
+      formatJson: 'Format JSON',
+      loadTemplate: 'Template',
+      guidedForm: 'Form Builder',
+      rawJson: 'Raw JSON',
+      resourceId: 'Resource ID',
+      validationPassed: 'Validation passed with no errors',
+      validationFailed: 'Validation failed',
+      confirmDeleteTitle: 'Delete Resource',
+      confirmDeleteMsg: 'This immediately removes the resource from runtime memory. Dependency checks apply.',
+      reloadConfigTitle: 'Hot Reload Configuration from YAML',
+      reloadConfigHint: 'Leave empty to reload default config.yaml and refresh runtime maps without restart.',
+      configPath: 'Config File Path',
+      executeReload: 'Reload Now',
+      dryRun: 'Dry Run',
+      executeBatch: 'Execute Batch',
+      addOp: 'Add Operation',
+      noData: 'No resources found',
+      noDataHint: 'Click "Create" above or reload from your YAML configuration.',
+      toolsCount: 'MCP Tools',
+      copyToolCall: 'Copy tools/call',
+      toggleSchema: 'Schema',
+      allServices: 'All MCP Services',
+      pluginCatalogSub: '14 built-in Pingora proxy plugins executed in descending priority order',
+      copySnippet: 'Copy Snippet',
+    }
+  };
 
-            const fetchSummary = async () => {
-                try {
-                    const response = await fetch(`${API_BASE}/admin/resources`);
-                    const data = await response.json();
-                    setSummary(data);
-                } catch (error) {
-                    showNotification('Failed to fetch summary', 'error');
-                }
-            };
+  const ICONS = {
+    overview: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
+    tools: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
+    mcp_services: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
+    routes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>',
+    upstreams: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>',
+    services: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+    global_rules: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+    ssls: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+    batch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg>',
+    plugins: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v6"/><path d="M8 2v6"/><path d="M16 2v6"/><path d="M5 8h14v4a7 7 0 0 1-14 0V8z"/><path d="M12 19v3"/></svg>',
+    refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+    search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+    arrow: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>',
+  };
 
-            // Format SystemTime-like objects from Rust serde into a readable date
-            const formatLastUpdated = (lu) => {
-                if (!lu) return 'N/A';
-                // Handle if backend returns a plain string or number
-                if (typeof lu === 'string' || typeof lu === 'number') {
-                    const d = new Date(lu);
-                    return isNaN(d) ? 'N/A' : d.toLocaleString();
-                }
-                const secs = lu.secs_since_epoch ?? lu.secs ?? lu.seconds ?? lu.secsSinceEpoch;
-                const nanos = lu.nanos_since_epoch ?? lu.nanos ?? lu.nanosSinceEpoch ?? 0;
-                if (typeof secs === 'number') {
-                    const ms = secs * 1000 + Math.floor((nanos || 0) / 1e6);
-                    const d = new Date(ms);
-                    return isNaN(d) ? 'N/A' : d.toLocaleString();
-                }
-                return 'N/A';
-            };
+  const RESOURCE_TYPES = ['mcp_services', 'routes', 'upstreams', 'services', 'global_rules', 'ssls'];
 
-            const fetchResources = async (type) => {
-                setLoading(true);
-                try {
-                    const response = await fetch(`${API_BASE}/admin/resources/${type}`);
-                    const data = await response.json();
-                    setResources(data);
-                    setSelectedType(type);
-                } catch (error) {
-                    showNotification('Failed to fetch resources', 'error');
-                } finally {
-                    setLoading(false);
-                }
-            };
+  const RESOURCE_TEMPLATES = {
+    upstreams: {
+      nodes: { '127.0.0.1:8090': 1 },
+      type: 'roundrobin',
+      scheme: 'http',
+      pass_host: 'pass',
+      retries: 1,
+      retry_timeout: 5,
+      timeout: { connect: 5, send: 10, read: 10 },
+      headers: { Accept: 'application/json' },
+    },
+    services: {
+      upstream_id: '1',
+      hosts: ['api.example.com'],
+      plugins: {},
+    },
+    routes: {
+      uri: '/api/v1/demo',
+      methods: ['GET', 'POST'],
+      priority: 10,
+      upstream_id: '1',
+      plugins: {},
+    },
+    mcp_services: {
+      upstream_id: '1',
+      path: 'config/openapi_for_demo.json',
+      plugins: {},
+    },
+    global_rules: {
+      plugins: {
+        'request-id': { include_in_response: true },
+      },
+    },
+    ssls: {
+      snis: ['example.com'],
+      cert: '-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----',
+      key: '-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----',
+    },
+  };
 
-            const fetchResourceDetail = async (type, id) => {
-                try {
-                    const response = await fetch(`${API_BASE}/admin/resources/${type}/${id}`);
-                    const data = await response.json();
-                    setSelectedResource(data);
-                    setEditData(JSON.stringify(data, null, 2));
-                    setModalMode('view');
-                    setShowModal(true);
-                } catch (error) {
-                    showNotification('Failed to fetch resource details', 'error');
-                }
-            };
+  const PLUGIN_CATALOG = [
+    { name: 'request-id', priority: 12015, cat: 'Observability', desc: 'Inject unique X-Request-ID header for distributed tracing', snippet: { 'request-id': { header_name: 'X-Request-Id', include_in_response: true } } },
+    { name: 'cors', priority: 4000, cat: 'Traffic', desc: 'Configure Cross-Origin Resource Sharing headers & preflight', snippet: { cors: { allow_origins: '*', allow_methods: 'GET,POST,PUT,DELETE,OPTIONS', allow_headers: '*' } } },
+    { name: 'ip-restriction', priority: 3000, cat: 'Security', desc: 'Whitelist or blacklist client CIDR networks (403 Forbidden)', snippet: { 'ip-restriction': { whitelist: ['127.0.0.1/32', '10.0.0.0/8'], message: 'Access denied' } } },
+    { name: 'jwt-auth', priority: 2510, cat: 'Security', desc: 'Verify JWT Bearer tokens and optionally expose claims to context', snippet: { 'jwt-auth': { secret: 'change-me', algorithm: 'HS256', hide_credentials: true } } },
+    { name: 'key-auth', priority: 2500, cat: 'Security', desc: 'Authenticate requests via API key header or query parameter', snippet: { 'key-auth': { header: 'apikey', key: 'secret-token', hide_credentials: true } } },
+    { name: 'proxy-rewrite', priority: 1008, cat: 'Transform', desc: 'Rewrite upstream URI, host, scheme, and request headers', snippet: { 'proxy-rewrite': { regex_uri: ['^/api/(.*)', '/$1'], headers: { 'X-Gateway': 'mcp-access-point' } } } },
+    { name: 'limit-count', priority: 1002, cat: 'Traffic', desc: 'Sliding-window rate limiting with quota response headers', snippet: { 'limit-count': { key_type: 'vars', key: 'remote_addr', count: 100, time_window: 60, rejected_code: 429, show_limit_quota_header: true } } },
+    { name: 'brotli', priority: 996, cat: 'Transform', desc: 'Enable Brotli compression on downstream HTTP responses', snippet: { brotli: { comp_level: 4 } } },
+    { name: 'gzip', priority: 995, cat: 'Transform', desc: 'Enable Gzip compression on downstream HTTP responses', snippet: { gzip: { comp_level: 5 } } },
+    { name: 'redirect', priority: 900, cat: 'Traffic', desc: 'HTTP-to-HTTPS or regex URI 301/302 redirection', snippet: { redirect: { http_to_https: true, ret_code: 301 } } },
+    { name: 'grpc-web', priority: 505, cat: 'Protocol', desc: 'Enable gRPC-Web bridge module for browser clients', snippet: { 'grpc-web': {} } },
+    { name: 'prometheus', priority: 500, cat: 'Observability', desc: 'Collect Prometheus request latency & status metrics', snippet: { prometheus: {} } },
+    { name: 'echo', priority: 412, cat: 'Debug', desc: 'Return static body/headers for health checks or mocking', snippet: { echo: { body: 'ok', headers: { 'X-Echo': 'true' } } } },
+    { name: 'file-logger', priority: 399, cat: 'Observability', desc: 'Write structured access logs to local file path', snippet: { 'file-logger': { path: '/tmp/access.log' } } },
+  ];
 
-            const createResource = async () => {
-                if (!selectedType) return;
+  const state = {
+    lang: localStorage.getItem('mcp_admin_lang') || 'zh',
+    theme: localStorage.getItem('mcp_admin_theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
+    view: 'overview', // overview | tools | batch | plugins | <resourceType>
+    online: true,
+    lastSync: null,
+    info: null,
+    summary: null,
+    allResources: { mcp_services: [], routes: [], upstreams: [], services: [], global_rules: [], ssls: [] },
+    mcpTools: { total_tools: 0, services: [] },
+    search: '',
+    toolServiceFilter: 'all',
+    expandedTools: {},
+    batchOps: [
+      { operation_type: 'create', resource_type: 'upstreams', resource_id: 'demo-upstream', data: JSON.stringify(RESOURCE_TEMPLATES.upstreams, null, 2) }
+    ],
+    batchResult: null,
+    batchMode: 'visual', // visual | json
+    batchRawJson: '',
+  };
 
-                const id = prompt('Enter resource ID:');
-                if (!id) return;
+  function t(key) {
+    return (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key;
+  }
 
-                try {
-                    const response = await fetch(`${API_BASE}/admin/resources/${selectedType}/${id}`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: editData
-                    });
-                    const data = await response.json();
-                    if (data.success) {
-                        showNotification('Resource created successfully', 'success');
-                        fetchResources(selectedType);
-                        setShowModal(false);
-                    } else {
-                        showNotification(data.message || 'Failed to create resource', 'error');
-                    }
-                } catch (error) {
-                    showNotification('Failed to create resource', 'error');
-                }
-            };
+  function esc(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
 
-            const updateResource = async () => {
-                if (!selectedResource || !selectedType) return;
+  function getId(item, idx) {
+    if (!item || typeof item !== 'object') return `item-${idx}`;
+    return item.id || item.name || `item-${idx}`;
+  }
 
-                try {
-                    const response = await fetch(`${API_BASE}/admin/resources/${selectedType}/${selectedResource.id || selectedResource.name}`, {
-                        method: 'PUT',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: editData
-                    });
-                    const data = await response.json();
-                    if (data.success) {
-                        showNotification('Resource updated successfully', 'success');
-                        fetchResources(selectedType);
-                        setShowModal(false);
-                    } else {
-                        showNotification(data.message || 'Failed to update resource', 'error');
-                    }
-                } catch (error) {
-                    showNotification('Failed to update resource', 'error');
-                }
-            };
+  function toast(message, type = 'info') {
+    const wrap = document.getElementById('toastWrap');
+    const el = document.createElement('div');
+    el.className = `toast ${type}`;
+    el.textContent = message;
+    wrap.appendChild(el);
+    setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transition = 'opacity 0.2s';
+      setTimeout(() => el.remove(), 220);
+    }, 3200);
+  }
 
-            const deleteResource = async (type, id) => {
-                if (!confirm(`Are you sure you want to delete ${id}?`)) return;
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(t('copied'), 'success');
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      toast(t('copied'), 'success');
+    }
+  }
 
-                try {
-                    const response = await fetch(`${API_BASE}/admin/resources/${type}/${id}`, {
-                        method: 'DELETE'
-                    });
-                    const data = await response.json();
-                    if (data.success) {
-                        showNotification('Resource deleted successfully', 'success');
-                        fetchResources(type);
-                    } else {
-                        showNotification(data.message || 'Failed to delete resource', 'error');
-                    }
-                } catch (error) {
-                    showNotification('Failed to delete resource', 'error');
-                }
-            };
+  async function apiFetch(path, opts = {}) {
+    const res = await fetch(`${window.location.origin}${path}`, opts);
+    const text = await res.text();
+    let json = null;
+    try { json = text ? JSON.parse(text) : null; } catch {}
+    if (!res.ok) {
+      throw new Error((json && json.message) || text || `HTTP ${res.status}`);
+    }
+    return json;
+  }
 
-            const reloadResourceType = async (type) => {
-                try {
-                    const response = await fetch(`${API_BASE}/admin/reload/${type}`, {
-                        method: 'POST'
-                    });
-                    const data = await response.json();
-                    if (data.success) {
-                        showNotification(`${type} reloaded successfully`, 'success');
-                        fetchResources(type);
-                        fetchSummary();
-                    } else {
-                        showNotification(data.message || 'Failed to reload', 'error');
-                    }
-                } catch (error) {
-                    showNotification('Failed to reload resource type', 'error');
-                }
-            };
+  async function loadAllData() {
+    try {
+      const [summary, info, tools, ...lists] = await Promise.all([
+        apiFetch('/admin/resources'),
+        apiFetch('/admin/info').catch(() => null),
+        apiFetch('/admin/mcp/tools').catch(() => ({ total_tools: 0, services: [] })),
+        ...RESOURCE_TYPES.map(rt => apiFetch(`/admin/resources/${rt}`).catch(() => [])),
+      ]);
+      state.summary = summary;
+      state.info = info;
+      state.mcpTools = tools || { total_tools: 0, services: [] };
+      RESOURCE_TYPES.forEach((rt, idx) => {
+        const arr = Array.isArray(lists[idx]) ? lists[idx] : [];
+        arr.sort((a, b) => String(getId(a, 0)).localeCompare(String(getId(b, 0))));
+        state.allResources[rt] = arr;
+      });
+      state.online = true;
+      state.lastSync = new Date();
+    } catch (err) {
+      state.online = false;
+      toast(err.message || 'API connection failed', 'error');
+    }
+    render();
+  }
 
-            const reloadConfig = async () => {
-                try {
-                    const response = await fetch(`${API_BASE}/admin/reload/config`, {
-                        method: 'POST'
-                    });
-                    const data = await response.json();
-                    if (data.success) {
-                        showNotification('Configuration reloaded successfully', 'success');
-                        fetchSummary();
-                    } else {
-                        showNotification(data.message || 'Failed to reload config', 'error');
-                    }
-                } catch (error) {
-                    showNotification('Failed to reload configuration', 'error');
-                }
-            };
+  function proxyOrigin() {
+    const first = state.info && state.info.listeners && state.info.listeners[0];
+    if (!first) return 'http://127.0.0.1:8080';
+    const scheme = first.tls ? 'https' : 'http';
+    const host = first.address.replace(/^0\.0\.0\.0/, window.location.hostname || '127.0.0.1');
+    return `${scheme}://${host}`;
+  }
 
-            const showNotification = (message, type = 'info') => {
-                setNotification({ message, type });
-                setTimeout(() => setNotification(null), 3000);
-            };
+  function formatTime(d) {
+    if (!d) return '--:--:--';
+    return d.toLocaleTimeString([], { hour12: false });
+  }
 
-            const openCreateModal = () => {
-                setModalMode('create');
-                setEditData('{\n  \n}');
-                setShowModal(true);
-            };
+  function applyTheme() {
+    document.documentElement.setAttribute('data-theme', state.theme);
+    localStorage.setItem('mcp_admin_theme', state.theme);
+    const btn = document.getElementById('themeBtn');
+    if (btn) btn.innerHTML = state.theme === 'dark' ? ICONS.sun : ICONS.moon;
+  }
 
-            const ResourceTypeIcon = ({ type }) => {
-                const icons = {
-                    upstream: '🌐',
-                    route: '🛣️',
-                    service: '⚙️',
-                    plugin: '🔌',
-                    consumer: '👤',
-                    certificate: '🔒'
-                };
-                return <span className="text-3xl">{icons[type] || '📦'}</span>;
-            };
+  function renderSidebar() {
+    const nav = document.getElementById('sidebarNav');
+    const statCount = (rt) => (state.summary && state.summary.stats && state.summary.stats[rt] ? state.summary.stats[rt].count : state.allResources[rt].length);
+    const item = (id, label, icon, badge) => `
+      <button class="nav-item ${state.view === id ? 'active' : ''}" data-nav="${id}">
+        ${icon}<span>${esc(label)}</span>
+        ${badge !== undefined ? `<span class="nav-badge">${badge}</span>` : ''}
+      </button>`;
 
-            return (
-                <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
-                    {/* Header */}
-                    <header className="bg-white shadow-md">
-                        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <h1 className="text-3xl font-bold text-gray-900">MCP Access Point</h1>
-                                    <p className="text-gray-600 mt-1">Admin Dashboard</p>
-                                </div>
-                                <button
-                                    onClick={reloadConfig}
-                                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2"
-                                >
-                                    <span>🔄</span>
-                                    Reload Config
-                                </button>
-                            </div>
-                        </div>
-                    </header>
+    nav.innerHTML = `
+      <div class="nav-group-label">${esc(t('groupControl'))}</div>
+      ${item('overview', t('overview'), ICONS.overview)}
+      ${item('tools', t('tools'), ICONS.tools, state.mcpTools.total_tools || 0)}
+      <div class="nav-group-label">${esc(t('groupResources'))}</div>
+      ${RESOURCE_TYPES.map(rt => item(rt, t(rt), ICONS[rt], statCount(rt))).join('')}
+      <div class="nav-group-label">${esc(t('groupTools'))}</div>
+      ${item('batch', t('batch'), ICONS.batch)}
+      ${item('plugins', t('plugins'), ICONS.plugins, PLUGIN_CATALOG.length)}
+    `;
 
-                    {/* Notification */}
-                    {notification && (
-                        <div className={`fixed top-4 right-4 z-50 px-6 py-4 rounded-lg shadow-lg transition-all ${
-                            notification.type === 'success' ? 'bg-green-500' :
-                            notification.type === 'error' ? 'bg-red-500' : 'bg-blue-500'
-                        } text-white`}>
-                            {notification.message}
-                        </div>
-                    )}
+    nav.querySelectorAll('[data-nav]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.view = btn.dataset.nav;
+        state.search = '';
+        document.getElementById('sidebar').classList.remove('open');
+        render();
+      });
+    });
 
-                    {/* Main Content */}
-                    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                        {/* Summary Cards */}
-                        {summary && (
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-                                <div
-                                    key="mcp_services"
-                                    onClick={() => fetchResources('mcp_services')}
-                                    className="resource-card bg-white rounded-xl shadow-sm p-6 cursor-pointer hover:shadow-lg"
-                                >
-                                    <div className="flex items-center justify-between mb-4">
-                                        <ResourceTypeIcon type="mcp_services" />
-                                        <span className="text-3xl font-bold text-gray-900">{(summary.stats && summary.stats.mcp_services && summary.stats.mcp_services.count) || 0}</span>
-                                    </div>
-                                    <h3 className="text-xl font-semibold text-gray-800 capitalize mb-2">mcp_services</h3>
-                                    <p className="text-sm text-gray-600">Last updated: {formatLastUpdated(summary.stats && summary.stats.mcp_services && summary.stats.mcp_services.last_updated)}</p>
-                                </div>
+    const verEl = document.getElementById('sidebarVersion');
+    verEl.textContent = state.info ? `v${state.info.version} · Control Plane` : 'Gateway Control Plane';
+    document.getElementById('connDot').className = state.online ? 'dot' : 'dot offline';
+    document.getElementById('connText').textContent = state.online ? t('online') : t('offline');
+    document.getElementById('lastSyncTime').textContent = formatTime(state.lastSync);
+    document.getElementById('adminAddrLabel').textContent = state.info ? state.info.admin_address : window.location.host;
+    const etcdPill = document.getElementById('etcdPill');
+    etcdPill.textContent = state.info && state.info.etcd_enabled ? 'Etcd' : 'Static YAML';
+    etcdPill.className = state.info && state.info.etcd_enabled ? 'pill pill-info' : 'pill';
+  }
 
-                                <div
-                                    key="ssls"
-                                    onClick={() => fetchResources('ssls')}
-                                    className="resource-card bg-white rounded-xl shadow-sm p-6 cursor-pointer hover:shadow-lg"
-                                >
-                                    <div className="flex items-center justify-between mb-4">
-                                        <ResourceTypeIcon type="ssls" />
-                                        <span className="text-3xl font-bold text-gray-900">{(summary.stats && summary.stats.ssls && summary.stats.ssls.count) || 0}</span>
-                                    </div>
-                                    <h3 className="text-xl font-semibold text-gray-800 capitalize mb-2">ssls</h3>
-                                    <p className="text-sm text-gray-600">Last updated: {formatLastUpdated(summary.stats && summary.stats.ssls && summary.stats.ssls.last_updated)}</p>
-                                </div>
+  function renderTopbar() {
+    document.getElementById('pageTitle').textContent = t(state.view);
+    document.getElementById('langBtn').textContent = state.lang === 'zh' ? 'EN' : '中文';
+    document.getElementById('refreshBtn').innerHTML = `${ICONS.refresh}<span>${esc(t('refresh'))}</span>`;
+    document.getElementById('reloadConfigBtn').innerHTML = `${ICONS.refresh}<span>${esc(t('reloadConfig'))}</span>`;
+  }
 
-                                <div
-                                    key="global_rules"
-                                    onClick={() => fetchResources('global_rules')}
-                                    className="resource-card bg-white rounded-xl shadow-sm p-6 cursor-pointer hover:shadow-lg"
-                                >
-                                    <div className="flex items-center justify-between mb-4">
-                                        <ResourceTypeIcon type="global_rules" />
-                                        <span className="text-3xl font-bold text-gray-900">{(summary.stats && summary.stats.global_rules && summary.stats.global_rules.count) || 0}</span>
-                                    </div>
-                                    <h3 className="text-xl font-semibold text-gray-800 capitalize mb-2">global_rules</h3>
-                                    <p className="text-sm text-gray-600">Last updated: {formatLastUpdated(summary.stats && summary.stats.global_rules && summary.stats.global_rules.last_updated)}</p>
-                                </div>
+  function renderOverview() {
+    const origin = proxyOrigin();
+    const mcps = state.allResources.mcp_services;
+    const routes = state.allResources.routes;
+    const upstreams = state.allResources.upstreams;
+    const statCount = (rt) => (state.summary && state.summary.stats && state.summary.stats[rt] ? state.summary.stats[rt].count : state.allResources[rt].length);
 
-                                <div
-                                    key="routes"
-                                    onClick={() => fetchResources('routes')}
-                                    className="resource-card bg-white rounded-xl shadow-sm p-6 cursor-pointer hover:shadow-lg"
-                                >
-                                    <div className="flex items-center justify-between mb-4">
-                                        <ResourceTypeIcon type="routes" />
-                                        <span className="text-3xl font-bold text-gray-900">{(summary.stats && summary.stats.routes && summary.stats.routes.count) || 0}</span>
-                                    </div>
-                                    <h3 className="text-xl font-semibold text-gray-800 capitalize mb-2">routes</h3>
-                                    <p className="text-sm text-gray-600">Last updated: {formatLastUpdated(summary.stats && summary.stats.routes && summary.stats.routes.last_updated)}</p>
-                                </div>
+    const listenersPills = (state.info && state.info.listeners || []).map(l =>
+      `<span class="pill pill-accent mono">${l.tls ? 'TLS' : 'TCP'} ${esc(l.address)}${l.offer_h2 ? ' · H2' : l.offer_h2c ? ' · H2C' : ''}</span>`
+    ).join('');
 
-                                <div
-                                    key="upstreams"
-                                    onClick={() => fetchResources('upstreams')}
-                                    className="resource-card bg-white rounded-xl shadow-sm p-6 cursor-pointer hover:shadow-lg"
-                                >
-                                    <div className="flex items-center justify-between mb-4">
-                                        <ResourceTypeIcon type="upstreams" />
-                                        <span className="text-3xl font-bold text-gray-900">{(summary.stats && summary.stats.upstreams && summary.stats.upstreams.count) || 0}</span>
-                                    </div>
-                                    <h3 className="text-xl font-semibold text-gray-800 capitalize mb-2">upstreams</h3>
-                                    <p className="text-sm text-gray-600">Last updated: {formatLastUpdated(summary.stats && summary.stats.upstreams && summary.stats.upstreams.last_updated)}</p>
-                                </div>
+    const mcpClientSnippet = (epUrl, name) => JSON.stringify({
+      mcpServers: { [name]: { url: epUrl } }
+    }, null, 2);
 
-                                <div
-                                    key="services"
-                                    onClick={() => fetchResources('services')}
-                                    className="resource-card bg-white rounded-xl shadow-sm p-6 cursor-pointer hover:shadow-lg"
-                                >
-                                    <div className="flex items-center justify-between mb-4">
-                                        <ResourceTypeIcon type="services" />
-                                        <span className="text-3xl font-bold text-gray-900">{(summary.stats && summary.stats.services && summary.stats.services.count) || 0}</span>
-                                    </div>
-                                    <h3 className="text-xl font-semibold text-gray-800 capitalize mb-2">services</h3>
-                                    <p className="text-sm text-gray-600">Last updated: {formatLastUpdated(summary.stats && summary.stats.services && summary.stats.services.last_updated)}</p>
-                                </div>
-                            </div>
-                        )}
+    const tenantEndpoints = mcps.map((m, idx) => {
+      const id = getId(m, idx);
+      const httpUrl = `${origin}/api/${id}/mcp`;
+      const sseUrl = `${origin}/api/${id}/sse`;
+      const toolGroup = (state.mcpTools.services || []).find(s => s.service_id === id);
+      const toolCnt = toolGroup ? toolGroup.tool_count : 0;
+      return `
+        <div class="ep-item">
+          <div class="ep-head">
+            <div class="ep-meta">
+              <span class="pill pill-accent mono">${esc(id)}</span>
+              <span class="pill">${toolCnt} tools</span>
+            </div>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button class="btn btn-sm" data-copy="${esc(httpUrl)}">HTTP</button>
+              <button class="btn btn-sm" data-copy="${esc(sseUrl)}">SSE</button>
+              <button class="btn btn-sm" data-copy="${esc(mcpClientSnippet(httpUrl, id))}">${esc(t('copyMcpJson'))}</button>
+            </div>
+          </div>
+          <div class="ep-url">${esc(httpUrl)}</div>
+        </div>`;
+    }).join('');
 
-                        {/* Resource List */}
-                        {selectedType && (
-                            <div className="bg-white rounded-xl shadow-sm p-6">
-                                <div className="flex items-center justify-between mb-6">
-                                    <div>
-                                        <h2 className="text-2xl font-bold text-gray-900 capitalize">{selectedType} Resources</h2>
-                                        <p className="text-gray-600 mt-1">{resources.length} items</p>
-                                    </div>
-                                    <div className="flex gap-3">
-                                        <button
-                                            onClick={() => reloadResourceType(selectedType)}
-                                            className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
-                                        >
-                                            🔄 Reload
-                                        </button>
-                                        <button
-                                            onClick={openCreateModal}
-                                            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-                                        >
-                                            ➕ Create New
-                                        </button>
-                                        <button
-                                            onClick={() => setSelectedType(null)}
-                                            className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
-                                        >
-                                            ← Back
-                                        </button>
-                                    </div>
-                                </div>
+    const kpis = [
+      { key: 'mcp_services', count: statCount('mcp_services'), desc: 'OpenAPI / Custom MCP' },
+      { key: 'tools', count: state.mcpTools.total_tools || 0, desc: 'JSON-RPC tools/list' },
+      { key: 'routes', count: statCount('routes'), desc: 'HTTP Proxy Routes' },
+      { key: 'upstreams', count: statCount('upstreams'), desc: 'Load Balanced Pools' },
+      { key: 'services', count: statCount('services'), desc: 'Service Definitions' },
+      { key: 'global_rules', count: statCount('global_rules'), desc: 'Global Plugin Rules' },
+      { key: 'ssls', count: statCount('ssls'), desc: 'Dynamic TLS Certs' },
+      { key: 'plugins', count: PLUGIN_CATALOG.length, desc: 'Pingora Proxy Plugins' },
+    ];
 
-                                {loading ? (
-                                    <div className="text-center py-12">
-                                        <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-                                        <p className="text-gray-600 mt-4">Loading...</p>
-                                    </div>
-                                ) : (
-                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                        {resources.map((resource, index) => {
-                                            const id = resource.id || resource.name || `resource-${index}`;
-                                            return (
-                                                <div
-                                                    key={id}
-                                                    className="border border-gray-200 rounded-lg p-4 hover:border-blue-400 transition-colors"
-                                                >
-                                                    <div className="flex items-center justify-between mb-3">
-                                                        <h3 className="font-semibold text-gray-900 truncate">{id}</h3>
-                                                    </div>
-                                                    <div className="flex gap-2">
-                                                        <button
-                                                            onClick={() => fetchResourceDetail(selectedType, id)}
-                                                            className="flex-1 px-3 py-1.5 text-sm bg-blue-50 text-blue-600 rounded hover:bg-blue-100 transition-colors"
-                                                        >
-                                                            View
-                                                        </button>
-                                                        <button
-                                                            onClick={() => {
-                                                                fetchResourceDetail(selectedType, id);
-                                                                setModalMode('edit');
-                                                            }}
-                                                            className="flex-1 px-3 py-1.5 text-sm bg-yellow-50 text-yellow-600 rounded hover:bg-yellow-100 transition-colors"
-                                                        >
-                                                            Edit
-                                                        </button>
-                                                        <button
-                                                            onClick={() => deleteResource(selectedType, id)}
-                                                            className="px-3 py-1.5 text-sm bg-red-50 text-red-600 rounded hover:bg-red-100 transition-colors"
-                                                        >
-                                                            Delete
-                                                        </button>
-                                                    </div>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                    </main>
+    const main = document.getElementById('mainContent');
+    main.innerHTML = `
+      <div class="hero-strip">
+        <div>
+          <h1 class="hero-title">MCP Access Point Control Plane</h1>
+          <div style="font-size:13px;color:var(--text-2);margin-top:3px;">${esc(t('heroDesc'))}</div>
+          <div class="hero-meta">
+            ${listenersPills || `<span class="pill pill-accent mono">${esc(origin)}</span>`}
+            <span class="pill pill-success">Streamable HTTP 2025-03-26</span>
+            <span class="pill pill-info">SSE 2024-11-05</span>
+            ${state.info && state.info.prometheus_address ? `<span class="pill mono">Prometheus ${esc(state.info.prometheus_address)}</span>` : ''}
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm" data-jump="tools">${ICONS.tools}<span>${esc(t('tools'))} (${state.mcpTools.total_tools || 0})</span></button>
+          <button class="btn btn-sm" data-jump="batch">${ICONS.batch}<span>${esc(t('batch'))}</span></button>
+          <button class="btn btn-sm btn-primary" data-quick-create="mcp_services">${ICONS.plus}<span>MCP Service</span></button>
+        </div>
+      </div>
 
-                    {/* Modal */}
-                    {showModal && (
-                        <div className="fixed inset-0 z-40 flex items-center justify-center p-4 modal-backdrop bg-black bg-opacity-50">
-                            <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col">
-                                <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
-                                    <h3 className="text-xl font-bold text-gray-900">
-                                        {modalMode === 'view' ? 'View Resource' : modalMode === 'edit' ? 'Edit Resource' : 'Create Resource'}
-                                    </h3>
-                                    <button
-                                        onClick={() => setShowModal(false)}
-                                        className="text-gray-400 hover:text-gray-600 text-2xl"
-                                    >
-                                        ×
-                                    </button>
-                                </div>
+      <div class="kpi-grid">
+        ${kpis.map(k => `
+          <div class="kpi-card" data-jump="${k.key}">
+            <div class="kpi-top">
+              <div class="kpi-icon">${ICONS[k.key]}</div>
+              <div class="kpi-value">${k.count}</div>
+            </div>
+            <div>
+              <div class="kpi-label">${esc(k.key === 'tools' ? t('toolsCount') : t(k.key))}</div>
+              <div class="kpi-desc">${esc(k.desc)}</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
 
-                                <div className="flex-1 overflow-auto p-6">
-                                    {modalMode === 'view' ? (
-                                        <pre className="bg-gray-50 p-4 rounded-lg text-sm overflow-x-auto">
-{editData}
-                                        </pre>
-                                    ) : (
-                                        <textarea
-                                            value={editData}
-                                            onChange={(e) => setEditData(e.target.value)}
-                                            className="w-full h-96 p-4 border border-gray-300 rounded-lg font-mono text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                                            placeholder="Enter JSON data..."
-                                        />
-                                    )}
-                                </div>
-
-                                <div className="px-6 py-4 border-t border-gray-200 flex justify-end gap-3">
-                                    {modalMode === 'view' ? (
-                                        <>
-                                            <button
-                                                onClick={() => setModalMode('edit')}
-                                                className="px-4 py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 transition-colors"
-                                            >
-                                                Edit
-                                            </button>
-                                            <button
-                                                onClick={() => setShowModal(false)}
-                                                className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
-                                            >
-                                                Close
-                                            </button>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <button
-                                                onClick={() => setShowModal(false)}
-                                                className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
-                                            >
-                                                Cancel
-                                            </button>
-                                            <button
-                                                onClick={modalMode === 'create' ? createResource : updateResource}
-                                                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-                                            >
-                                                {modalMode === 'create' ? 'Create' : 'Update'}
-                                            </button>
-                                        </>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                    )}
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">${esc(t('endpointsTitle'))}</h3>
+              <div class="card-sub">${esc(t('endpointsSub'))}</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="ep-list">
+              <div class="ep-item">
+                <div class="ep-head">
+                  <div class="ep-meta">
+                    <span class="pill pill-success">Global HTTP</span>
+                    <span class="pill">2025-03-26</span>
+                  </div>
+                  <div style="display:flex;gap:6px;">
+                    <button class="btn btn-sm" data-copy="${esc(origin + '/mcp')}">${ICONS.copy}<span>${esc(t('copyUrl'))}</span></button>
+                    <button class="btn btn-sm" data-copy="${esc(mcpClientSnippet(origin + '/mcp', 'mcp-access-point'))}">${esc(t('copyMcpJson'))}</button>
+                  </div>
                 </div>
-            );
-        };
+                <div class="ep-url">${esc(origin)}/mcp</div>
+              </div>
+              <div class="ep-item">
+                <div class="ep-head">
+                  <div class="ep-meta">
+                    <span class="pill pill-info">Global SSE</span>
+                    <span class="pill">2024-11-05</span>
+                  </div>
+                  <div style="display:flex;gap:6px;">
+                    <button class="btn btn-sm" data-copy="${esc(origin + '/sse')}">${ICONS.copy}<span>${esc(t('copyUrl'))}</span></button>
+                  </div>
+                </div>
+                <div class="ep-url">${esc(origin)}/sse</div>
+              </div>
+              ${tenantEndpoints}
+            </div>
+          </div>
+        </div>
 
-        ReactDOM.render(<Dashboard />, document.getElementById('root'));
-    </script>
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">${esc(t('topologyTitle'))}</h3>
+              <div class="card-sub">${esc(t('topologySub'))}</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="topo-grid">
+              <div class="topo-col">
+                <div class="topo-col-title">Listeners</div>
+                ${((state.info && state.info.listeners) || [{ address: '0.0.0.0:8080', tls: false }]).map(l => `
+                  <div class="topo-node">
+                    <div class="topo-node-title"><span>${esc(l.address)}</span><span class="pill" style="padding:0 5px;">${l.tls ? 'TLS' : 'HTTP'}</span></div>
+                    <div class="topo-node-sub">/mcp · /sse · /api/{id}/mcp</div>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="topo-arrow">${ICONS.arrow}</div>
+              <div class="topo-col">
+                <div class="topo-col-title">MCP & Routes (${mcps.length + routes.length})</div>
+                ${mcps.slice(0, 4).map((m, i) => `
+                  <div class="topo-node" data-inspect="mcp_services:${esc(getId(m, i))}">
+                    <div class="topo-node-title"><span>${esc(getId(m, i))}</span><span class="pill pill-accent" style="padding:0 5px;">MCP</span></div>
+                    <div class="topo-node-sub">→ upstream ${esc(m.upstream_id || 'inline')}</div>
+                  </div>
+                `).join('')}
+                ${routes.slice(0, 3).map((r, i) => `
+                  <div class="topo-node" data-inspect="routes:${esc(getId(r, i))}">
+                    <div class="topo-node-title"><span>${esc(getId(r, i))}</span><span class="pill" style="padding:0 5px;">Route</span></div>
+                    <div class="topo-node-sub">${esc(r.uri || (r.uris && r.uris[0]) || '*')} → ${esc(r.upstream_id || r.service_id || 'inline')}</div>
+                  </div>
+                `).join('')}
+                ${mcps.length + routes.length === 0 ? '<div class="hint">—</div>' : ''}
+              </div>
+              <div class="topo-arrow">${ICONS.arrow}</div>
+              <div class="topo-col">
+                <div class="topo-col-title">Upstreams (${upstreams.length})</div>
+                ${upstreams.slice(0, 5).map((u, i) => {
+                  const nodes = u.nodes ? Object.keys(u.nodes) : [];
+                  return `
+                    <div class="topo-node" data-inspect="upstreams:${esc(getId(u, i))}">
+                      <div class="topo-node-title"><span>${esc(getId(u, i))}</span><span class="pill pill-success" style="padding:0 5px;">${esc((u.scheme || 'http').toUpperCase())}</span></div>
+                      <div class="topo-node-sub">${esc(nodes.join(', ') || 'no nodes')} (${esc(u.type || 'roundrobin')})</div>
+                    </div>`;
+                }).join('')}
+                ${upstreams.length === 0 ? '<div class="hint">—</div>' : ''}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    main.querySelectorAll('[data-jump]').forEach(el => {
+      el.addEventListener('click', () => { state.view = el.dataset.jump; state.search = ''; render(); });
+    });
+    main.querySelectorAll('[data-copy]').forEach(el => {
+      el.addEventListener('click', () => copyText(el.dataset.copy));
+    });
+    main.querySelectorAll('[data-quick-create]').forEach(el => {
+      el.addEventListener('click', () => openResourceDrawer(el.dataset.quickCreate, 'create', null));
+    });
+    main.querySelectorAll('[data-inspect]').forEach(el => {
+      el.addEventListener('click', () => {
+        const [rt, id] = el.dataset.inspect.split(':');
+        const item = state.allResources[rt].find((x, i) => String(getId(x, i)) === id);
+        if (item) openResourceDrawer(rt, 'edit', item);
+      });
+    });
+  }
+
+  function renderToolsCatalog() {
+    const groups = state.mcpTools.services || [];
+    const q = state.search.trim().toLowerCase();
+    const visibleTools = [];
+    groups.forEach(g => {
+      if (state.toolServiceFilter !== 'all' && g.service_id !== state.toolServiceFilter) return;
+      (g.tools || []).forEach(tool => {
+        const hay = `${g.service_id} ${tool.name} ${tool.description || ''} ${tool.uri || ''} ${tool.method || ''}`.toLowerCase();
+        if (!q || hay.includes(q)) visibleTools.push(tool);
+      });
+    });
+
+    const main = document.getElementById('mainContent');
+    main.innerHTML = `
+      <div class="toolbar">
+        <div style="display:flex;gap:10px;align-items:center;flex:1;flex-wrap:wrap;">
+          <div class="search-box">
+            ${ICONS.search}
+            <input class="input" id="toolSearchInput" placeholder="${esc(t('searchPlaceholder'))}" value="${esc(state.search)}" />
+          </div>
+          <select class="select" id="toolServiceSelect" style="width:auto;min-width:180px;">
+            <option value="all">${esc(t('allServices'))} (${state.mcpTools.total_tools || 0})</option>
+            ${groups.map(g => `<option value="${esc(g.service_id)}" ${state.toolServiceFilter === g.service_id ? 'selected' : ''}>${esc(g.service_id)} (${g.tool_count})</option>`).join('')}
+          </select>
+        </div>
+        <span class="pill pill-accent mono">${visibleTools.length} / ${state.mcpTools.total_tools || 0} tools</span>
+      </div>
+
+      ${visibleTools.length === 0 ? `
+        <div class="card"><div class="empty-state">
+          <h4>${esc(t('noData'))}</h4>
+          <div>OpenAPI specs & custom MCP routes automatically populate tools here.</div>
+        </div></div>
+      ` : `
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:14px;">
+          ${visibleTools.map(tool => {
+            const key = `${tool.service_id}:${tool.name}`;
+            const expanded = !!state.expandedTools[key];
+            const props = (tool.input_schema && tool.input_schema.properties) || {};
+            const req = (tool.input_schema && tool.input_schema.required) || [];
+            const sampleArgs = {};
+            Object.keys(props).forEach(k => { sampleArgs[k] = props[k].type === 'number' || props[k].type === 'integer' ? 0 : `<${k}>`; });
+            const rpcPayload = JSON.stringify({
+              jsonrpc: '2.0',
+              id: 1,
+              method: 'tools/call',
+              params: { name: tool.name, arguments: sampleArgs }
+            }, null, 2);
+            const curlCmd = `curl -sS -X POST ${proxyOrigin()}/api/${tool.service_id}/mcp -H 'Content-Type: application/json' -d '${rpcPayload.replace(/\n\s*/g, ' ')}'`;
+            return `
+              <div class="tool-card">
+                <div class="tool-head">
+                  <div>
+                    <div class="tool-name">${esc(tool.name)}</div>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:5px;align-items:center;">
+                      <span class="pill pill-accent mono">${esc(tool.service_id)}</span>
+                      ${tool.method ? `<span class="method-badge m-${esc(tool.method.toUpperCase())}">${esc(tool.method)}</span>` : ''}
+                      ${tool.uri ? `<span class="mono" style="font-size:11.5px;color:var(--text-2);">${esc(tool.uri)}</span>` : ''}
+                      ${tool.upstream_id ? `<span class="pill mono">upstream:${esc(tool.upstream_id)}</span>` : ''}
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:6px;flex-shrink:0;">
+                    <button class="btn btn-sm" data-copy-tool="${esc(curlCmd)}">${esc(t('copyToolCall'))}</button>
+                    <button class="btn btn-sm" data-toggle-schema="${esc(key)}">${esc(t('toggleSchema'))}</button>
+                  </div>
+                </div>
+                <div class="tool-desc">${esc(tool.description || 'No description provided')}</div>
+                ${Object.keys(props).length ? `
+                  <div class="tag-wrap">
+                    ${Object.keys(props).map(p => `<span class="pill mono">${esc(p)}${req.includes(p) ? '*' : ''}: ${esc(props[p].type || props[p].prop_type || 'any')}</span>`).join('')}
+                  </div>
+                ` : '<div class="hint">No input parameters</div>'}
+                ${expanded ? `<pre class="schema-box">${esc(JSON.stringify(tool.input_schema, null, 2))}</pre>` : ''}
+              </div>`;
+          }).join('')}
+        </div>
+      `}
+    `;
+
+    document.getElementById('toolSearchInput').addEventListener('input', e => { state.search = e.target.value; renderToolsCatalog(); });
+    document.getElementById('toolServiceSelect').addEventListener('change', e => { state.toolServiceFilter = e.target.value; renderToolsCatalog(); });
+    main.querySelectorAll('[data-copy-tool]').forEach(b => b.addEventListener('click', () => copyText(b.dataset.copyTool)));
+    main.querySelectorAll('[data-toggle-schema]').forEach(b => b.addEventListener('click', () => {
+      const k = b.dataset.toggleSchema;
+      state.expandedTools[k] = !state.expandedTools[k];
+      renderToolsCatalog();
+    }));
+  }
+
+  function renderPluginsCell(pluginsObj) {
+    const names = pluginsObj && typeof pluginsObj === 'object' ? Object.keys(pluginsObj) : [];
+    if (!names.length) return '<span class="hint">—</span>';
+    return `<div class="tag-wrap">${names.map(n => `<span class="pill pill-accent mono">${esc(n)}</span>`).join('')}</div>`;
+  }
+
+  function renderResourceTable(rt) {
+    const list = state.allResources[rt] || [];
+    const q = state.search.trim().toLowerCase();
+    const rows = q ? list.filter(item => JSON.stringify(item).toLowerCase().includes(q)) : list;
+
+    let headers = [];
+    let renderRow = () => '';
+
+    if (rt === 'mcp_services') {
+      headers = ['ID', 'Upstream', 'Spec / Routes', 'Tools', 'Plugins', 'Endpoints'];
+      renderRow = (r, i) => {
+        const id = getId(r, i);
+        const tg = (state.mcpTools.services || []).find(s => s.service_id === id);
+        const tCount = tg ? tg.tool_count : 0;
+        const spec = r.path
+          ? `<span class="mono" style="font-size:12px;">${esc(r.path)}</span>`
+          : (r.routes && r.routes.length ? `<span class="pill">${r.routes.length} custom routes</span>` : '<span class="hint">—</span>');
+        const ep = `${proxyOrigin()}/api/${id}/mcp`;
+        return `
+          <td class="mono" style="font-weight:600;">${esc(id)}</td>
+          <td>${r.upstream_id ? `<span class="pill mono">upstream:${esc(r.upstream_id)}</span>` : (r.upstream ? '<span class="pill">inline</span>' : '<span class="hint">—</span>')}</td>
+          <td>${spec}</td>
+          <td><button class="btn btn-sm" data-open-tools="${esc(id)}">${tCount} tools</button></td>
+          <td>${renderPluginsCell(r.plugins)}</td>
+          <td><button class="btn btn-sm" data-copy-ep="${esc(ep)}">${ICONS.copy}<span>/api/${esc(id)}/mcp</span></button></td>`;
+      };
+    } else if (rt === 'routes') {
+      headers = ['ID', 'Priority', 'Methods', 'URIs', 'Target', 'Plugins'];
+      renderRow = (r, i) => {
+        const id = getId(r, i);
+        const uris = (r.uris && r.uris.length ? r.uris : (r.uri ? [r.uri] : []));
+        const methods = (r.methods && r.methods.length) ? r.methods : ['ANY'];
+        const target = r.upstream_id ? `upstream:${r.upstream_id}` : (r.service_id ? `service:${r.service_id}` : (r.upstream ? 'inline' : '—'));
+        return `
+          <td class="mono" style="font-weight:600;">${esc(id)}</td>
+          <td class="mono">${esc(r.priority ?? 0)}</td>
+          <td><div class="tag-wrap">${methods.map(m => `<span class="method-badge m-${esc(m)}">${esc(m)}</span>`).join('')}</div></td>
+          <td><div class="tag-wrap">${uris.map(u => `<span class="mono" style="font-size:12px;">${esc(u)}</span>`).join(', ') || '<span class="hint">—</span>'}</div></td>
+          <td><span class="pill mono">${esc(target)}</span></td>
+          <td>${renderPluginsCell(r.plugins)}</td>`;
+      };
+    } else if (rt === 'upstreams') {
+      headers = ['ID', 'Scheme', 'LB Algorithm', 'Nodes (addr × weight)', 'Pass Host', 'Retries / Timeout'];
+      renderRow = (r, i) => {
+        const id = getId(r, i);
+        const nodes = r.nodes ? Object.entries(r.nodes) : [];
+        const timeoutStr = r.timeout ? `${r.timeout.connect}/${r.timeout.send}/${r.timeout.read}s` : 'default';
+        return `
+          <td class="mono" style="font-weight:600;">${esc(id)}</td>
+          <td><span class="pill ${r.scheme === 'https' ? 'pill-success' : 'pill-info'} mono">${esc((r.scheme || 'http').toUpperCase())}</span></td>
+          <td class="mono">${esc(r.type || 'roundrobin')}</td>
+          <td><div class="tag-wrap">${nodes.map(([addr, w]) => `<span class="pill mono">${esc(addr)} ×${esc(w)}</span>`).join('') || '<span class="hint">—</span>'}</div></td>
+          <td class="mono">${esc(r.pass_host || 'pass')}${r.upstream_host ? ` (${esc(r.upstream_host)})` : ''}</td>
+          <td class="mono" style="font-size:12px;">${r.retries ?? 0} retries · ${esc(timeoutStr)}</td>`;
+      };
+    } else if (rt === 'services') {
+      headers = ['ID', 'Upstream', 'Hosts', 'Plugins'];
+      renderRow = (r, i) => `
+        <td class="mono" style="font-weight:600;">${esc(getId(r, i))}</td>
+        <td>${r.upstream_id ? `<span class="pill mono">upstream:${esc(r.upstream_id)}</span>` : '<span class="pill">inline</span>'}</td>
+        <td><div class="tag-wrap">${(r.hosts || []).map(h => `<span class="pill mono">${esc(h)}</span>`).join('') || '<span class="hint">*</span>'}</div></td>
+        <td>${renderPluginsCell(r.plugins)}</td>`;
+    } else if (rt === 'global_rules') {
+      headers = ['ID', 'Global Plugins'];
+      renderRow = (r, i) => `
+        <td class="mono" style="font-weight:600;">${esc(getId(r, i))}</td>
+        <td>${renderPluginsCell(r.plugins)}</td>`;
+    } else {
+      headers = ['ID', 'SNIs', 'Certificate', 'Private Key'];
+      renderRow = (r, i) => `
+        <td class="mono" style="font-weight:600;">${esc(getId(r, i))}</td>
+        <td><div class="tag-wrap">${(r.snis || []).map(s => `<span class="pill pill-accent mono">${esc(s)}</span>`).join('') || '<span class="hint">—</span>'}</div></td>
+        <td><span class="pill ${r.cert ? 'pill-success' : 'pill-warn'}">${r.cert ? 'Configured' : 'Missing'}</span></td>
+        <td><span class="pill ${r.key ? 'pill-success' : 'pill-warn'}">${r.key ? 'Configured' : 'Missing'}</span></td>`;
+    }
+
+    const main = document.getElementById('mainContent');
+    main.innerHTML = `
+      <div class="toolbar">
+        <div class="search-box">
+          ${ICONS.search}
+          <input class="input" id="resSearchInput" placeholder="${esc(t('searchPlaceholder'))}" value="${esc(state.search)}" />
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm" id="reloadTypeBtn">${ICONS.refresh}<span>${esc(t('reloadType'))}</span></button>
+          <button class="btn btn-sm btn-primary" id="createResBtn">${ICONS.plus}<span>${esc(t('createNew'))}</span></button>
+        </div>
+      </div>
+
+      <div class="card">
+        ${rows.length === 0 ? `
+          <div class="empty-state">
+            <h4>${esc(t('noData'))}</h4>
+            <div>${esc(t('noDataHint'))}</div>
+          </div>
+        ` : `
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  ${headers.map(h => `<th>${esc(h)}</th>`).join('')}
+                  <th style="text-align:right;">${esc(t('actions'))}</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows.map((r, i) => {
+                  const id = getId(r, i);
+                  return `<tr>
+                    ${renderRow(r, i)}
+                    <td>
+                      <div class="cell-actions">
+                        <button class="btn btn-sm" data-act="edit" data-id="${esc(id)}">${esc(t('edit'))}</button>
+                        <button class="btn btn-sm btn-danger" data-act="delete" data-id="${esc(id)}">${esc(t('delete'))}</button>
+                      </div>
+                    </td>
+                  </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `}
+      </div>
+    `;
+
+    document.getElementById('resSearchInput').addEventListener('input', e => { state.search = e.target.value; renderResourceTable(rt); });
+    document.getElementById('createResBtn').addEventListener('click', () => openResourceDrawer(rt, 'create', null));
+    document.getElementById('reloadTypeBtn').addEventListener('click', async () => {
+      try {
+        const res = await apiFetch(`/admin/reload/${rt}`, { method: 'POST' });
+        toast(res.message || `${rt} reloaded`, 'success');
+        await loadAllData();
+      } catch (e) { toast(e.message, 'error'); }
+    });
+    main.querySelectorAll('[data-open-tools]').forEach(b => b.addEventListener('click', () => {
+      state.toolServiceFilter = b.dataset.openTools;
+      state.view = 'tools';
+      render();
+    }));
+    main.querySelectorAll('[data-copy-ep]').forEach(b => b.addEventListener('click', () => copyText(b.dataset.copyEp)));
+    main.querySelectorAll('[data-act="edit"]').forEach(b => b.addEventListener('click', async () => {
+      try {
+        const detail = await apiFetch(`/admin/resources/${rt}/${encodeURIComponent(b.dataset.id)}`);
+        openResourceDrawer(rt, 'edit', detail);
+      } catch (e) { toast(e.message, 'error'); }
+    }));
+    main.querySelectorAll('[data-act="delete"]').forEach(b => b.addEventListener('click', () => openDeleteModal(rt, b.dataset.id)));
+  }
+
+  function renderPluginsView() {
+    const q = state.search.trim().toLowerCase();
+    const list = q ? PLUGIN_CATALOG.filter(p => `${p.name} ${p.cat} ${p.desc}`.toLowerCase().includes(q)) : PLUGIN_CATALOG;
+    const catPill = (c) => c === 'Security' ? 'pill-danger' : c === 'Traffic' ? 'pill-warn' : c === 'Observability' ? 'pill-info' : 'pill-accent';
+
+    const main = document.getElementById('mainContent');
+    main.innerHTML = `
+      <div class="toolbar">
+        <div>
+          <div style="font-size:13px;color:var(--text-2);">${esc(t('pluginCatalogSub'))}</div>
+        </div>
+        <div class="search-box">
+          ${ICONS.search}
+          <input class="input" id="pluginSearchInput" placeholder="${esc(t('searchPlaceholder'))}" value="${esc(state.search)}" />
+        </div>
+      </div>
+      <div class="plugin-grid">
+        ${list.map(p => `
+          <div class="plugin-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <span class="mono" style="font-weight:700;font-size:14px;">${esc(p.name)}</span>
+              <div style="display:flex;gap:5px;">
+                <span class="pill ${catPill(p.cat)}">${esc(p.cat)}</span>
+                <span class="pill mono">P${p.priority}</span>
+              </div>
+            </div>
+            <div style="font-size:12.5px;color:var(--text-2);flex:1;">${esc(p.desc)}</div>
+            <pre class="schema-box" style="margin-top:4px;max-height:130px;">${esc(JSON.stringify(p.snippet, null, 2))}</pre>
+            <div style="display:flex;justify-content:flex-end;">
+              <button class="btn btn-sm" data-copy-plugin="${esc(JSON.stringify(p.snippet, null, 2))}">${ICONS.copy}<span>${esc(t('copySnippet'))}</span></button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+    document.getElementById('pluginSearchInput').addEventListener('input', e => { state.search = e.target.value; renderPluginsView(); });
+    main.querySelectorAll('[data-copy-plugin]').forEach(b => b.addEventListener('click', () => copyText(b.dataset.copyPlugin)));
+  }
+
+  function renderBatchView() {
+    const main = document.getElementById('mainContent');
+    if (!state.batchRawJson) {
+      state.batchRawJson = JSON.stringify({
+        dry_run: true,
+        operations: state.batchOps.map(op => ({
+          operation_type: op.operation_type,
+          resource_type: op.resource_type,
+          resource_id: op.resource_id,
+          data: (op.operation_type === 'create' || op.operation_type === 'update') ? JSON.parse(op.data || '{}') : undefined
+        }))
+      }, null, 2);
+    }
+
+    main.innerHTML = `
+      <div class="toolbar">
+        <div class="tabs">
+          <button class="tab-btn ${state.batchMode === 'visual' ? 'active' : ''}" id="batchVisualTab">${esc(t('guidedForm'))}</button>
+          <button class="tab-btn ${state.batchMode === 'json' ? 'active' : ''}" id="batchJsonTab">${esc(t('rawJson'))}</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          ${state.batchMode === 'visual' ? `<button class="btn btn-sm" id="addBatchOpBtn">${ICONS.plus}<span>${esc(t('addOp'))}</span></button>` : ''}
+          <button class="btn btn-sm" id="runDryBtn">${ICONS.check}<span>${esc(t('dryRun'))}</span></button>
+          <button class="btn btn-sm btn-primary" id="runBatchBtn">${esc(t('executeBatch'))}</button>
+        </div>
+      </div>
+
+      ${state.batchMode === 'visual' ? `
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          ${state.batchOps.map((op, idx) => `
+            <div class="card">
+              <div class="card-header">
+                <span class="mono" style="font-weight:600;font-size:13px;">#${idx + 1} Operation</span>
+                <button class="btn btn-sm btn-danger" data-del-op="${idx}">${esc(t('delete'))}</button>
+              </div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+                <div style="display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:10px;">
+                  <div class="field">
+                    <label class="label">Operation</label>
+                    <select class="select" data-op-field="operation_type" data-idx="${idx}">
+                      ${['create', 'update', 'delete', 'reload'].map(v => `<option value="${v}" ${op.operation_type === v ? 'selected' : ''}>${v}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label class="label">Resource Type</label>
+                    <select class="select" data-op-field="resource_type" data-idx="${idx}">
+                      ${RESOURCE_TYPES.map(rt => `<option value="${rt}" ${op.resource_type === rt ? 'selected' : ''}>${rt}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label class="label">Resource ID</label>
+                    <input class="input mono" data-op-field="resource_id" data-idx="${idx}" value="${esc(op.resource_id)}" placeholder="e.g. svc-1" />
+                  </div>
+                </div>
+                ${(op.operation_type === 'create' || op.operation_type === 'update') ? `
+                  <div class="field">
+                    <label class="label">JSON Data</label>
+                    <textarea class="textarea" rows="5" data-op-field="data" data-idx="${idx}">${esc(op.data)}</textarea>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      ` : `
+        <div class="card"><div class="card-body">
+          <textarea class="textarea" id="batchRawArea" rows="16">${esc(state.batchRawJson)}</textarea>
+        </div></div>
+      `}
+
+      ${state.batchResult ? `
+        <div class="card" style="margin-top:16px;">
+          <div class="card-header">
+            <h3 class="card-title">${state.batchResult.dry_run ? 'Dry Run Result' : 'Batch Execution Result'}</h3>
+            <span class="pill ${state.batchResult.success ? 'pill-success' : 'pill-danger'}">${esc(state.batchResult.summary)}</span>
+          </div>
+          <div class="card-body">
+            ${(state.batchResult.results || []).map(r => `
+              <div class="alert ${r.success ? 'alert-success' : 'alert-danger'}" style="margin-bottom:8px;">
+                <div class="mono" style="font-weight:600;">${esc(r.resource_type)}:${esc(r.resource_id || '*')} — ${r.success ? 'OK' : 'FAILED'}</div>
+                <div>${esc(r.message)}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      ` : ''}
+    `;
+
+    document.getElementById('batchVisualTab').addEventListener('click', () => { state.batchMode = 'visual'; renderBatchView(); });
+    document.getElementById('batchJsonTab').addEventListener('click', () => {
+      try {
+        state.batchRawJson = JSON.stringify({
+          dry_run: true,
+          operations: state.batchOps.map(op => ({
+            operation_type: op.operation_type,
+            resource_type: op.resource_type,
+            resource_id: op.resource_id,
+            data: (op.operation_type === 'create' || op.operation_type === 'update') ? JSON.parse(op.data || '{}') : undefined
+          }))
+        }, null, 2);
+      } catch {}
+      state.batchMode = 'json';
+      renderBatchView();
+    });
+    const addBtn = document.getElementById('addBatchOpBtn');
+    if (addBtn) addBtn.addEventListener('click', () => {
+      state.batchOps.push({ operation_type: 'create', resource_type: 'routes', resource_id: `route-${Date.now().toString().slice(-4)}`, data: JSON.stringify(RESOURCE_TEMPLATES.routes, null, 2) });
+      renderBatchView();
+    });
+    main.querySelectorAll('[data-del-op]').forEach(b => b.addEventListener('click', () => {
+      state.batchOps.splice(Number(b.dataset.delOp), 1);
+      renderBatchView();
+    }));
+    main.querySelectorAll('[data-op-field]').forEach(el => {
+      const handler = () => {
+        const idx = Number(el.dataset.idx);
+        const f = el.dataset.opField;
+        state.batchOps[idx][f] = el.value;
+        if (f === 'resource_type') {
+          state.batchOps[idx].data = JSON.stringify(RESOURCE_TEMPLATES[el.value] || {}, null, 2);
+          renderBatchView();
+        } else if (f === 'operation_type') {
+          renderBatchView();
+        }
+      };
+      el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', handler);
+    });
+    const rawArea = document.getElementById('batchRawArea');
+    if (rawArea) rawArea.addEventListener('input', e => { state.batchRawJson = e.target.value; });
+
+    async function runBatch(dryRun) {
+      let payload;
+      try {
+        if (state.batchMode === 'json') {
+          payload = JSON.parse(state.batchRawJson);
+          payload.dry_run = dryRun;
+        } else {
+          payload = {
+            dry_run: dryRun,
+            operations: state.batchOps.map(op => ({
+              operation_type: op.operation_type,
+              resource_type: op.resource_type,
+              resource_id: op.resource_id.trim(),
+              data: (op.operation_type === 'create' || op.operation_type === 'update') ? JSON.parse(op.data || '{}') : null
+            }))
+          };
+        }
+      } catch (e) {
+        toast('Invalid JSON in batch operations: ' + e.message, 'error');
+        return;
+      }
+      try {
+        const res = await apiFetch('/admin/batch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        state.batchResult = res;
+        toast(res.summary || 'Batch completed', res.success ? 'success' : 'error');
+        if (!dryRun) await loadAllData();
+        else renderBatchView();
+      } catch (e) {
+        toast(e.message, 'error');
+      }
+    }
+    document.getElementById('runDryBtn').addEventListener('click', () => runBatch(true));
+    document.getElementById('runBatchBtn').addEventListener('click', () => runBatch(false));
+  }
+
+  // Slide-over Drawer Editor (Guided Form + Raw JSON + Live Validation)
+  function openResourceDrawer(rt, mode, existing) {
+    const host = document.getElementById('drawerHost');
+    let activeTab = 'form';
+    let resourceId = existing ? String(getId(existing, 0)) : '';
+    let jsonText = JSON.stringify(existing || RESOURCE_TEMPLATES[rt] || {}, null, 2);
+    let validation = null;
+
+    function buildFormFields(obj) {
+      const safe = obj && typeof obj === 'object' ? obj : {};
+      if (rt === 'upstreams') {
+        const nodesText = safe.nodes ? Object.entries(safe.nodes).map(([k, v]) => `${k}=${v}`).join('\n') : '';
+        return `
+          <div class="field-row">
+            <div class="field">
+              <label class="label">Scheme</label>
+              <select class="select" data-f="scheme">
+                <option value="http" ${(safe.scheme || 'http') === 'http' ? 'selected' : ''}>http</option>
+                <option value="https" ${safe.scheme === 'https' ? 'selected' : ''}>https</option>
+                <option value="grpc" ${safe.scheme === 'grpc' ? 'selected' : ''}>grpc</option>
+                <option value="grpcs" ${safe.scheme === 'grpcs' ? 'selected' : ''}>grpcs</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="label">Load Balancer Type</label>
+              <select class="select" data-f="type">
+                ${['roundrobin', 'random', 'fnv', 'ketama'].map(v => `<option value="${v}" ${(safe.type || 'roundrobin') === v ? 'selected' : ''}>${v}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label class="label">Backend Nodes (one per line: host:port=weight)</label>
+            <textarea class="textarea" rows="3" data-f="nodes_lines" placeholder="127.0.0.1:8090=1">${esc(nodesText)}</textarea>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label class="label">Pass Host</label>
+              <select class="select" data-f="pass_host">
+                <option value="pass" ${(safe.pass_host || 'pass') === 'pass' ? 'selected' : ''}>pass</option>
+                <option value="rewrite" ${safe.pass_host === 'rewrite' ? 'selected' : ''}>rewrite</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="label">Upstream Host (required if rewrite)</label>
+              <input class="input mono" data-f="upstream_host" value="${esc(safe.upstream_host || '')}" placeholder="api.example.com" />
+            </div>
+          </div>`;
+      }
+      if (rt === 'routes') {
+        const methods = Array.isArray(safe.methods) ? safe.methods.join(', ') : '';
+        return `
+          <div class="field-row">
+            <div class="field">
+              <label class="label">URI Pattern</label>
+              <input class="input mono" data-f="uri" value="${esc(safe.uri || (safe.uris && safe.uris[0]) || '')}" placeholder="/api/v1/{id}" />
+            </div>
+            <div class="field">
+              <label class="label">Priority</label>
+              <input class="input mono" type="number" data-f="priority" value="${esc(safe.priority ?? 0)}" />
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label class="label">Upstream ID</label>
+              <input class="input mono" data-f="upstream_id" value="${esc(safe.upstream_id || '')}" placeholder="e.g. 1" />
+            </div>
+            <div class="field">
+              <label class="label">Service ID (optional)</label>
+              <input class="input mono" data-f="service_id" value="${esc(safe.service_id || '')}" />
+            </div>
+          </div>
+          <div class="field">
+            <label class="label">HTTP Methods (comma-separated, empty = all)</label>
+            <input class="input mono" data-f="methods_csv" value="${esc(methods)}" placeholder="GET, POST" />
+          </div>`;
+      }
+      if (rt === 'mcp_services') {
+        return `
+          <div class="field-row">
+            <div class="field">
+              <label class="label">Upstream ID</label>
+              <input class="input mono" data-f="upstream_id" value="${esc(safe.upstream_id || '')}" placeholder="e.g. 1" />
+            </div>
+            <div class="field">
+              <label class="label">OpenAPI Spec Path / URL</label>
+              <input class="input mono" data-f="path" value="${esc(safe.path || '')}" placeholder="config/openapi.json or https://..." />
+            </div>
+          </div>
+          <div class="hint">For custom non-OpenAPI routes or inline upstream headers, switch to the Raw JSON tab.</div>`;
+      }
+      if (rt === 'services') {
+        return `
+          <div class="field-row">
+            <div class="field">
+              <label class="label">Upstream ID</label>
+              <input class="input mono" data-f="upstream_id" value="${esc(safe.upstream_id || '')}" placeholder="e.g. 1" />
+            </div>
+            <div class="field">
+              <label class="label">Hosts (comma-separated)</label>
+              <input class="input mono" data-f="hosts_csv" value="${esc((safe.hosts || []).join(', '))}" placeholder="api.example.com" />
+            </div>
+          </div>`;
+      }
+      if (rt === 'ssls') {
+        return `
+          <div class="field">
+            <label class="label">SNIs (comma-separated)</label>
+            <input class="input mono" data-f="snis_csv" value="${esc((safe.snis || []).join(', '))}" placeholder="example.com, *.example.com" />
+          </div>
+          <div class="field">
+            <label class="label">Certificate PEM</label>
+            <textarea class="textarea" rows="4" data-f="cert">${esc(safe.cert || '')}</textarea>
+          </div>
+          <div class="field">
+            <label class="label">Private Key PEM</label>
+            <textarea class="textarea" rows="4" data-f="key">${esc(safe.key || '')}</textarea>
+          </div>`;
+      }
+      return `<div class="hint">Add plugins below or edit the complete structure in Raw JSON.</div>`;
+    }
+
+    function syncFormToJson(container) {
+      let obj = {};
+      try { obj = JSON.parse(jsonText || '{}'); } catch { obj = {}; }
+      const val = (name) => {
+        const el = container.querySelector(`[data-f="${name}"]`);
+        return el ? el.value : undefined;
+      };
+      if (rt === 'upstreams') {
+        obj.scheme = val('scheme') || 'http';
+        obj.type = val('type') || 'roundrobin';
+        obj.pass_host = val('pass_host') || 'pass';
+        const uh = (val('upstream_host') || '').trim();
+        obj.upstream_host = uh || null;
+        const nodes = {};
+        (val('nodes_lines') || '').split('\n').forEach(line => {
+          const s = line.trim();
+          if (!s) return;
+          const [addr, w] = s.split('=');
+          if (addr && addr.trim()) nodes[addr.trim()] = Math.max(1, parseInt(w || '1', 10) || 1);
+        });
+        obj.nodes = nodes;
+      } else if (rt === 'routes') {
+        obj.uri = (val('uri') || '').trim() || null;
+        obj.priority = parseInt(val('priority') || '0', 10) || 0;
+        obj.upstream_id = (val('upstream_id') || '').trim() || null;
+        obj.service_id = (val('service_id') || '').trim() || null;
+        const m = (val('methods_csv') || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+        obj.methods = m;
+      } else if (rt === 'mcp_services') {
+        obj.upstream_id = (val('upstream_id') || '').trim() || null;
+        obj.path = (val('path') || '').trim() || null;
+      } else if (rt === 'services') {
+        obj.upstream_id = (val('upstream_id') || '').trim() || null;
+        obj.hosts = (val('hosts_csv') || '').split(',').map(s => s.trim()).filter(Boolean);
+      } else if (rt === 'ssls') {
+        obj.snis = (val('snis_csv') || '').split(',').map(s => s.trim()).filter(Boolean);
+        obj.cert = val('cert') || '';
+        obj.key = val('key') || '';
+      }
+      jsonText = JSON.stringify(obj, null, 2);
+    }
+
+    function renderDrawer() {
+      let parsed = null;
+      try { parsed = JSON.parse(jsonText); } catch {}
+      const supportsPlugins = ['routes', 'services', 'global_rules', 'mcp_services'].includes(rt);
+
+      host.innerHTML = `
+        <div class="backdrop" id="drawerBackdrop">
+          <div class="drawer" role="dialog" aria-modal="true">
+            <div class="drawer-head">
+              <div>
+                <div style="font-weight:700;font-size:15px;">${mode === 'create' ? esc(t('createNew')) : esc(t('edit'))} · ${esc(t(rt))}</div>
+                <div class="hint mono">${esc(rt)}${resourceId ? ` / ${esc(resourceId)}` : ''}</div>
+              </div>
+              <button class="btn btn-icon btn-ghost" id="closeDrawerBtn">✕</button>
+            </div>
+            <div class="drawer-body" id="drawerBody">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                <div class="tabs">
+                  <button class="tab-btn ${activeTab === 'form' ? 'active' : ''}" id="tabForm">${esc(t('guidedForm'))}</button>
+                  <button class="tab-btn ${activeTab === 'json' ? 'active' : ''}" id="tabJson">${esc(t('rawJson'))}</button>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <button class="btn btn-sm" id="tplBtn">${esc(t('loadTemplate'))}</button>
+                  <button class="btn btn-sm" id="fmtBtn">${esc(t('formatJson'))}</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label class="label">${esc(t('resourceId'))} *</label>
+                <input class="input mono" id="drawerResId" value="${esc(resourceId)}" ${mode === 'edit' ? 'disabled' : ''} placeholder="e.g. service-4" />
+              </div>
+
+              ${activeTab === 'form' ? `
+                ${buildFormFields(parsed)}
+                ${supportsPlugins ? `
+                  <div class="field">
+                    <label class="label">Quick Attach Plugin Preset</label>
+                    <div style="display:flex;gap:6px;">
+                      <select class="select" id="pluginPresetSel">
+                        <option value="">— Select plugin to merge into plugins —</option>
+                        ${PLUGIN_CATALOG.map(p => `<option value="${esc(p.name)}">${esc(p.name)} (${esc(p.cat)}, P${p.priority})</option>`).join('')}
+                      </select>
+                      <button class="btn btn-sm" id="attachPluginBtn">Add</button>
+                    </div>
+                  </div>
+                ` : ''}
+                <div class="field">
+                  <label class="label">Live JSON Preview</label>
+                  <pre class="schema-box" id="drawerJsonPreview" style="margin:0;">${esc(jsonText)}</pre>
+                </div>
+              ` : `
+                <div class="field" style="flex:1;">
+                  <label class="label">Resource Configuration (JSON)</label>
+                  <textarea class="textarea" id="drawerJsonArea" rows="18">${esc(jsonText)}</textarea>
+                </div>
+              `}
+
+              ${validation ? `
+                <div class="alert ${validation.valid ? 'alert-success' : 'alert-danger'}">
+                  <div style="font-weight:700;">${validation.valid ? esc(t('validationPassed')) : esc(t('validationFailed'))}</div>
+                  ${(validation.errors || []).map(e => `<div class="mono">• [${esc(e.field)}] ${esc(e.message)}</div>`).join('')}
+                  ${(validation.warnings || []).map(w => `<div class="mono" style="color:var(--warn);">⚠ [${esc(w.field)}] ${esc(w.message)}</div>`).join('')}
+                </div>
+              ` : ''}
+            </div>
+            <div class="drawer-foot">
+              <button class="btn btn-sm" id="validateDrawerBtn">${ICONS.check}<span>${esc(t('validate'))}</span></button>
+              <div style="display:flex;gap:8px;">
+                <button class="btn btn-sm" id="cancelDrawerBtn">${esc(t('cancel'))}</button>
+                <button class="btn btn-sm btn-primary" id="saveDrawerBtn">${mode === 'create' ? esc(t('create')) : esc(t('save'))}</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const close = () => { host.innerHTML = ''; };
+      document.getElementById('closeDrawerBtn').addEventListener('click', close);
+      document.getElementById('cancelDrawerBtn').addEventListener('click', close);
+      document.getElementById('drawerBackdrop').addEventListener('click', e => { if (e.target.id === 'drawerBackdrop') close(); });
+
+      const idInput = document.getElementById('drawerResId');
+      idInput.addEventListener('input', e => { resourceId = e.target.value; });
+
+      document.getElementById('tabForm').addEventListener('click', () => { activeTab = 'form'; renderDrawer(); });
+      document.getElementById('tabJson').addEventListener('click', () => { activeTab = 'json'; renderDrawer(); });
+
+      document.getElementById('tplBtn').addEventListener('click', () => {
+        jsonText = JSON.stringify(RESOURCE_TEMPLATES[rt] || {}, null, 2);
+        validation = null;
+        renderDrawer();
+      });
+      document.getElementById('fmtBtn').addEventListener('click', () => {
+        try {
+          jsonText = JSON.stringify(JSON.parse(jsonText), null, 2);
+          renderDrawer();
+        } catch (e) { toast('Invalid JSON: ' + e.message, 'error'); }
+      });
+
+      const body = document.getElementById('drawerBody');
+      if (activeTab === 'form') {
+        body.querySelectorAll('[data-f]').forEach(el => {
+          el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
+            syncFormToJson(body);
+            const pre = document.getElementById('drawerJsonPreview');
+            if (pre) pre.textContent = jsonText;
+          });
+        });
+        const attachBtn = document.getElementById('attachPluginBtn');
+        if (attachBtn) attachBtn.addEventListener('click', () => {
+          const name = document.getElementById('pluginPresetSel').value;
+          const p = PLUGIN_CATALOG.find(x => x.name === name);
+          if (!p) return;
+          try {
+            const obj = JSON.parse(jsonText || '{}');
+            obj.plugins = obj.plugins || {};
+            Object.assign(obj.plugins, p.snippet);
+            jsonText = JSON.stringify(obj, null, 2);
+            renderDrawer();
+            toast(`Attached plugin: ${name}`, 'success');
+          } catch (e) { toast(e.message, 'error'); }
+        });
+      } else {
+        document.getElementById('drawerJsonArea').addEventListener('input', e => { jsonText = e.target.value; });
+      }
+
+      document.getElementById('validateDrawerBtn').addEventListener('click', async () => {
+        const id = resourceId.trim() || 'preview';
+        let data;
+        try { data = JSON.parse(jsonText); } catch (e) { toast('Invalid JSON: ' + e.message, 'error'); return; }
+        try {
+          validation = await apiFetch(`/admin/validate/${rt}/${encodeURIComponent(id)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+          });
+          renderDrawer();
+        } catch (e) { toast(e.message, 'error'); }
+      });
+
+      document.getElementById('saveDrawerBtn').addEventListener('click', async () => {
+        const id = resourceId.trim();
+        if (!id) { toast('Resource ID is required', 'error'); return; }
+        let data;
+        try { data = JSON.parse(jsonText); } catch (e) { toast('Invalid JSON: ' + e.message, 'error'); return; }
+        try {
+          const res = await apiFetch(`/admin/resources/${rt}/${encodeURIComponent(id)}`, {
+            method: mode === 'create' ? 'POST' : 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+          });
+          toast(res.message || 'Saved', 'success');
+          close();
+          await loadAllData();
+        } catch (e) { toast(e.message, 'error'); }
+      });
+    }
+
+    renderDrawer();
+  }
+
+  function openDeleteModal(rt, id) {
+    const host = document.getElementById('modalHost');
+    host.innerHTML = `
+      <div class="backdrop center" id="modalBackdrop">
+        <div class="modal-box">
+          <div class="drawer-head">
+            <div style="font-weight:700;">${esc(t('confirmDeleteTitle'))}</div>
+            <button class="btn btn-icon btn-ghost" id="closeModalBtn">✕</button>
+          </div>
+          <div class="card-body">
+            <div class="mono" style="font-weight:700;margin-bottom:8px;">${esc(rt)} / ${esc(id)}</div>
+            <div style="color:var(--text-2);font-size:13px;">${esc(t('confirmDeleteMsg'))}</div>
+          </div>
+          <div class="drawer-foot">
+            <span></span>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-sm" id="cancelModalBtn">${esc(t('cancel'))}</button>
+              <button class="btn btn-sm btn-danger" id="confirmDelBtn">${esc(t('delete'))}</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    const close = () => { host.innerHTML = ''; };
+    document.getElementById('closeModalBtn').addEventListener('click', close);
+    document.getElementById('cancelModalBtn').addEventListener('click', close);
+    document.getElementById('modalBackdrop').addEventListener('click', e => { if (e.target.id === 'modalBackdrop') close(); });
+    document.getElementById('confirmDelBtn').addEventListener('click', async () => {
+      try {
+        const res = await apiFetch(`/admin/resources/${rt}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        toast(res.message || 'Deleted', 'success');
+        close();
+        await loadAllData();
+      } catch (e) { toast(e.message, 'error'); }
+    });
+  }
+
+  function openReloadConfigModal() {
+    const host = document.getElementById('modalHost');
+    host.innerHTML = `
+      <div class="backdrop center" id="modalBackdrop">
+        <div class="modal-box">
+          <div class="drawer-head">
+            <div style="font-weight:700;">${esc(t('reloadConfigTitle'))}</div>
+            <button class="btn btn-icon btn-ghost" id="closeModalBtn">✕</button>
+          </div>
+          <div class="card-body" style="display:flex;flex-direction:column;gap:12px;">
+            <div style="color:var(--text-2);font-size:13px;">${esc(t('reloadConfigHint'))}</div>
+            <div class="field">
+              <label class="label">${esc(t('configPath'))}</label>
+              <input class="input mono" id="reloadPathInput" placeholder="config.yaml" />
+            </div>
+          </div>
+          <div class="drawer-foot">
+            <span></span>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-sm" id="cancelModalBtn">${esc(t('cancel'))}</button>
+              <button class="btn btn-sm btn-primary" id="confirmReloadBtn">${esc(t('executeReload'))}</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    const close = () => { host.innerHTML = ''; };
+    document.getElementById('closeModalBtn').addEventListener('click', close);
+    document.getElementById('cancelModalBtn').addEventListener('click', close);
+    document.getElementById('modalBackdrop').addEventListener('click', e => { if (e.target.id === 'modalBackdrop') close(); });
+    document.getElementById('confirmReloadBtn').addEventListener('click', async () => {
+      const path = document.getElementById('reloadPathInput').value.trim();
+      try {
+        const res = await apiFetch('/admin/reload/config', {
+          method: 'POST',
+          headers: path ? { 'Content-Type': 'application/json' } : undefined,
+          body: path ? JSON.stringify({ config_path: path }) : undefined
+        });
+        toast(res.message || 'Configuration reloaded', 'success');
+        close();
+        await loadAllData();
+      } catch (e) { toast(e.message, 'error'); }
+    });
+  }
+
+  function render() {
+    applyTheme();
+    renderSidebar();
+    renderTopbar();
+    if (state.view === 'overview') renderOverview();
+    else if (state.view === 'tools') renderToolsCatalog();
+    else if (state.view === 'batch') renderBatchView();
+    else if (state.view === 'plugins') renderPluginsView();
+    else if (RESOURCE_TYPES.includes(state.view)) renderResourceTable(state.view);
+  }
+
+  // Global Topbar & Mobile Events
+  document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+    document.getElementById('sidebar').classList.toggle('open');
+  });
+  document.getElementById('langBtn').addEventListener('click', () => {
+    state.lang = state.lang === 'zh' ? 'en' : 'zh';
+    localStorage.setItem('mcp_admin_lang', state.lang);
+    render();
+  });
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    applyTheme();
+  });
+  document.getElementById('refreshBtn').addEventListener('click', () => loadAllData());
+  document.getElementById('reloadConfigBtn').addEventListener('click', () => openReloadConfigModal());
+
+  // Initial load
+  applyTheme();
+  render();
+  loadAllData();
+})();
+</script>
 </body>
 </html>
